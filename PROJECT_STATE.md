@@ -186,7 +186,8 @@
 - Added sampled OTLP/HTTP tracing of real application boundaries with bounded
   buffers, a private Collector/Jaeger path, and opt-in trusted W3C context.
 - Verified 40 tests, static checks, a local Compose Collector outage and
-  recovery, and a restricted Kind Helm deployment. Trace IDs and assertions
-  are recorded in the [verification report](reports/distributed-tracing.md).
+  recovery, restricted Kind Helm and Kustomize deployments, and a healthy Argo CD
+  sync from GitHub. The [verification report](reports/distributed-tracing.md)
+  records trace IDs and assertions.
 - The [tracing runbook](infra/tracing/README.md) covers Compose, Helm, Kustomize,
   Argo CD integration, and ephemeral Jaeger storage.
