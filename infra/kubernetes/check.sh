@@ -54,6 +54,29 @@ status = dict(line.split(":", 1) for line in Path("/proc/self/status").read_text
 assert int(status["CapEff"], 16) == 0 and status["NoNewPrivs"].strip() == "1"
 '
 "${kube[@]}" exec deployment/idea-app -- idea-finder ingest --provider demo
+"${kube[@]}" exec deployment/idea-app -- python -c '
+from pathlib import Path
+from idea_finder.data_quality import main
+from idea_finder.scrapers import sample
+
+raise SystemExit(main([
+    str(Path(sample.__file__).with_name("sample.json")),
+    "--root", "/var/lib/idea-finder", "--gate",
+]))
+'
+assert_quality() {
+  "${kube[@]}" exec deployment/idea-app -- python -c '
+import os
+from pathlib import Path
+from idea_finder.storage import Store
+
+store = Store(Path(os.environ["IDEA_FINDER_DB"]))
+assert store.quality_snapshot()["latest_accepted_records"] == 4
+with store.connect() as db:
+    assert db.execute("SELECT count(*) FROM validated_posts").fetchone()[0] == 4
+'
+}
+assert_quality
 "${kube[@]}" exec deployment/idea-app -- idea-finder export > "$scratch/before.json"
 claim=$("${kube[@]}" get pvc idea-app -o jsonpath='{.metadata.uid}')
 
@@ -79,10 +102,10 @@ if "${kube[@]}" get deployment/idea-prometheus >/dev/null 2>&1; then
   done
   [[ -n "$port" ]]
   for attempt in {1..22}; do
-    if curl --silent --fail --max-time 2 --get --data-urlencode 'query=up{job="idea-finder"}' \
+    if curl --silent --fail --max-time 2 --get --data-urlencode 'query=idea_finder_data_quality_latest_accepted_records{job="idea-finder"}' \
       "http://127.0.0.1:$port/api/v1/query" | python -c '
 import json, sys
-sys.exit(not any(row["value"][1] == "1" for row in json.load(sys.stdin)["data"]["result"]))
+sys.exit(not any(row["value"][1] == "4" for row in json.load(sys.stdin)["data"]["result"]))
 ' 2>/dev/null; then break; fi
     if (( attempt == 22 )); then exit 1; fi
     sleep 1
@@ -90,7 +113,7 @@ sys.exit(not any(row["value"][1] == "1" for row in json.load(sys.stdin)["data"][
   kill "$forward_pid"
   wait "$forward_pid" || true
   forward_pid=
-  echo "Prometheus recorded a live app scrape"
+  echo "Prometheus recorded four accepted rows from the app"
 fi
 
 # An unrelated pod has no matching ingress peer. A Kind CNI may accept the
@@ -157,6 +180,7 @@ start=$SECONDS
 "${release[@]}" rollback idea 1 --wait --timeout 120s
 "${kube[@]}" exec deployment/idea-app -- idea-finder export > "$scratch/after.json"
 cmp "$scratch/before.json" "$scratch/after.json"
+assert_quality
 [[ $("${kube[@]}" get pvc idea-app -o jsonpath='{.metadata.uid}') == "$claim" ]]
 printf 'Rollback restored the app and preserved SQLite in %ss\n' "$((SECONDS - start))"
 
@@ -166,4 +190,5 @@ pod=$("${kube[@]}" get pod -l app.kubernetes.io/component=app -o jsonpath='{.ite
 "${kube[@]}" rollout status deployment/idea-app --timeout=90s
 "${kube[@]}" exec deployment/idea-app -- idea-finder export > "$scratch/recovered.json"
 cmp "$scratch/before.json" "$scratch/recovered.json"
+assert_quality
 printf 'Pod replacement and export verification completed in %ss\n' "$((SECONDS - start))"

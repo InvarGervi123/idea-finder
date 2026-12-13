@@ -143,3 +143,12 @@
   metrics checks passed. See the [data quality report](reports/data-quality.md).
 - The import currently accepts local JSON Post snapshots. Human review and
   model evaluations on reviewed labels remain pending.
+
+## System integration
+
+- `feature/system-integration` extends `feature/data-engineering` at `8b0a78b`.
+- Closed the local quality-to-inference handoff with gated managed batch ingestion,
+  redacted inputs and non-linkable source identifiers. Both gates remain enforced.
+- Verified 35 tests including synthetic promotion, rejection, inference failure,
+  privacy, retry, SQLite and dashboard behavior. Expanded existing Compose and
+  Kind smoke scripts to check quality metrics and state survival.

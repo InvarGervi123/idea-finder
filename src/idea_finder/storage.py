@@ -7,7 +7,7 @@ from contextlib import closing, contextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING, TypedDict
 
-from idea_finder.models import Analysis, Evidence, Insight, Post
+from idea_finder.models import Analysis, Evidence, Insight, Post, ValidatedPost
 
 if TYPE_CHECKING:
     from idea_finder.analyzer import Analyzer
@@ -90,6 +90,24 @@ class Store:
                     [(batch_id, row, payload) for row, payload in records],
                 )
 
+    def quality_batch_report(self, batch_id: str) -> str:
+        with self.connect() as conn:
+            row = conn.execute(
+                "SELECT report FROM data_quality_batches WHERE batch_id = ?", (batch_id,)
+            ).fetchone()
+        if row is None:
+            raise ValueError("Unknown data quality batch.")
+        return str(row["report"])
+
+    def validated_posts(self, batch_id: str, limit: int, offset: int) -> list[ValidatedPost]:
+        with self.connect() as conn:
+            rows = conn.execute(
+                "SELECT payload FROM validated_posts WHERE batch_id = ? "
+                "ORDER BY source_row LIMIT ? OFFSET ?",
+                (batch_id, limit, offset),
+            )
+            return [ValidatedPost.model_validate_json(row["payload"]) for row in rows]
+
     def quality_snapshot(self) -> dict[str, float]:
         with self.connect() as conn:
             latest = conn.execute(
@@ -171,14 +189,14 @@ class Store:
         finally:
             conn.close()
 
-    def record(self, post: Post, analyzer: Analyzer) -> str:
+    def record(self, post: Post | ValidatedPost, analyzer: Analyzer) -> str:
         # Coordinate ingestion across processes without holding the SQLite writer lock.
         lock_path = self.path.resolve().with_suffix(self.path.suffix + ".ingest.lock")
         with closing(sqlite3.connect(lock_path, timeout=130)) as lock, lock:
             lock.execute("BEGIN IMMEDIATE")
             return self._record(post, analyzer)
 
-    def _record(self, post: Post, analyzer: Analyzer) -> str:
+    def _record(self, post: Post | ValidatedPost, analyzer: Analyzer) -> str:
         identity = (analyzer.name, post.source, post.external_id, str(post.url))
         predicate = "provider = ? AND ((source = ? AND external_id = ?) OR url = ?)"
         with self.connect() as conn:

@@ -63,3 +63,29 @@ class Evidence(BaseModel):
     requests: Annotated[int, Field(gt=0)]
     suggestion_en: Solution
     suggestion_he: Solution
+
+
+class ValidatedPost(BaseModel):
+    """Redacted ingestion row with an internal identifier in place of a source URL."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    row: Annotated[int, Field(gt=0)]
+    source_key: Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
+    record_key: Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
+    published_at: datetime
+    text: Annotated[str, StringConstraints(min_length=1, max_length=12000)]
+    comments: Count | None
+    likes: Count | None
+
+    @property
+    def source(self) -> str:
+        return f"Validated batch source {self.source_key[:12]}"
+
+    @property
+    def external_id(self) -> str:
+        return self.record_key
+
+    @property
+    def url(self) -> str:
+        return f"urn:idea-finder:record:{self.record_key}"

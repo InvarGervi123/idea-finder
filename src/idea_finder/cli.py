@@ -16,7 +16,8 @@ from idea_finder.analyzer import Analyzer, DemoAnalyzer, OllamaAnalyzer, OpenAIA
 from idea_finder.collection import SOURCES, collect
 from idea_finder.config import secret
 from idea_finder.dashboard import create_app
-from idea_finder.pipeline import ingest
+from idea_finder.data_quality import passes_gate
+from idea_finder.pipeline import ingest, ingest_posts
 from idea_finder.scrapers import Source
 from idea_finder.scrapers.http import PublicHTTP
 from idea_finder.scrapers.nyc311 import NYC311Source
@@ -36,7 +37,10 @@ def main() -> int:
     scan.add_argument(
         "--source", choices=["sample", "nyc311", "telaviv106-sample"], default="sample"
     )
-    scan.add_argument("--file", type=Path, help="Local JSON file in the sample format")
+    inputs = scan.add_mutually_exclusive_group()
+    inputs.add_argument("--file", type=Path, help="Local JSON file in the sample format")
+    inputs.add_argument("--batch", help="Validated data quality batch ID from this database")
+    scan.add_argument("--offset", type=int, default=0, help="Skip this many rows of a batch")
     scan.add_argument(
         "--provider",
         choices=["openai", "ollama", "demo"],
@@ -80,6 +84,14 @@ def run(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
             parser.error("--managed requires --provider ollama")
         if args.file and args.source != "sample":
             parser.error("--file is supported only with the sample adapter")
+        if args.offset < 0 or (args.offset and not args.batch):
+            parser.error("--offset must be nonnegative and applies only to --batch")
+        if args.batch and (not args.managed or args.source != "sample"):
+            parser.error("--batch requires managed Ollama with the general prompt profile")
+
+        store = Store(args.db)
+        if args.batch and not passes_gate(json.loads(store.quality_batch_report(args.batch))):
+            raise ValueError("Validated batch did not pass the data quality gate.")
         analyzer: Analyzer
         if args.provider == "demo":
             if args.source != "sample" or args.file:
@@ -113,12 +125,16 @@ def run(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
                     os.getenv("OLLAMA_MODEL") or "qwen2.5:3b",
                     pilot=args.source == "telaviv106-sample",
                 )
+            if args.batch:
+                posts = store.validated_posts(args.batch, args.limit, args.offset)
+                print(json.dumps(ingest_posts(posts, analyzer, store)))
+                return 0
             source: Source = SampleSource(args.file)
             if args.source == "nyc311":
                 source = NYC311Source(client, secret("NYC_OPEN_DATA_APP_TOKEN"))
             elif args.source == "telaviv106-sample":
                 source = TelAviv106Sample(PublicHTTP(client))
-            print(json.dumps(ingest(source, analyzer, Store(args.db), args.limit)))
+            print(json.dumps(ingest(source, analyzer, store, args.limit)))
         return 0
 
     store = Store(args.db)

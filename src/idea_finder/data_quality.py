@@ -236,6 +236,14 @@ def run(source: Path, root: Path, store: Store) -> QualityReport:
     return report
 
 
+def passes_gate(report: QualityReport) -> bool:
+    return bool(
+        not report["batch_error"]
+        and report["accepted_records"]
+        and not report["quarantined_records"]
+    )
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path, help="Local JSON array in the Post import format")
@@ -257,14 +265,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(output.decode(), end="")
     except (OSError, ValueError, sqlite3.Error) as error:
         parser.exit(1, f"Data quality import failed: {error}\n")
-    return (
-        2
-        if args.gate
-        and (
-            report["batch_error"] or not report["accepted_records"] or report["quarantined_records"]
-        )
-        else 0
-    )
+    return 2 if args.gate and not passes_gate(report) else 0
 
 
 if __name__ == "__main__":
