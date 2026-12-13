@@ -106,3 +106,13 @@
   The remote Trivy vulnerability advisory database timed out at both registries.
 - See the [report](reports/resource-optimization.md) for measured CPU, memory, disk,
   startup and latency, resource-cap boundaries and cost scenarios.
+
+## MLOps pipeline
+
+- `feature/mlops-pipeline` extends `feature/resource-optimization` at `3c17c3b`.
+- Managed Ollama ingestion uses a SQLite registry with frozen assessment artifacts,
+  transactional promotion and rollback, and bounded telemetry. Unmanaged ingestion
+  remains available through the existing CLI.
+- Verified the release lifecycle and metrics with deterministic fixtures and 32 tests.
+  The local Gemma assessment completed all 24 held-out records and failed promotion
+  on all three quality thresholds.

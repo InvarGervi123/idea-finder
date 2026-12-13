@@ -19,10 +19,33 @@ from prometheus_client import (
     ProcessCollector,
     generate_latest,
 )
+from prometheus_client.core import GaugeMetricFamily
+from prometheus_client.registry import Collector
 from werkzeug.exceptions import HTTPException
 
 from idea_finder.dashboard import create_app
+from idea_finder.mlops_registry import Registry, registry_path
 from idea_finder.storage import Store
+
+
+class MLOpsCollector(Collector):
+    def __init__(self, registry: Registry) -> None:
+        self.registry = registry
+
+    def collect(self) -> list[GaugeMetricFamily]:
+        try:
+            data = self.registry.snapshot()
+        except (sqlite3.Error, OSError, ValueError, KeyError):
+            return [
+                GaugeMetricFamily("idea_finder_mlops_registry_readable", "Registry readable", 0)
+            ]
+        return [
+            GaugeMetricFamily("idea_finder_mlops_registry_readable", "Registry readable", 1),
+            *(
+                GaugeMetricFamily(f"idea_finder_mlops_{key}", key.replace("_", " "), value)
+                for key, value in data.items()
+            ),
+        ]
 
 
 class JsonFormatter(logging.Formatter):
@@ -43,6 +66,7 @@ def production_app() -> Flask:
     app = create_app(store)
     registry = CollectorRegistry()
     ProcessCollector(registry=registry)
+    registry.register(MLOpsCollector(Registry(registry_path(store.path))))
     requests = Counter(
         "idea_finder_http_requests",
         "Completed HTTP requests",

@@ -42,6 +42,7 @@ def main() -> int:
         choices=["openai", "ollama", "demo"],
         default=os.getenv("IDEA_FINDER_PROVIDER") or "openai",
     )
+    scan.add_argument("--managed", action="store_true", help="Use a promoted Ollama revision")
     scan.add_argument("--limit", type=int, choices=range(1, 101), default=25, metavar="1–100")
     export = commands.add_parser("export", help="Write relevant rows as JSON to stdout")
     export.add_argument("--evidence", action="store_true", help="Export aggregate evidence")
@@ -75,6 +76,8 @@ def main() -> int:
 
 def run(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
     if args.command == "ingest":
+        if args.managed and args.provider != "ollama":
+            parser.error("--managed requires --provider ollama")
         if args.file and args.source != "sample":
             parser.error("--file is supported only with the sample adapter")
         analyzer: Analyzer
@@ -93,7 +96,17 @@ def run(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
             timeout=httpx.Timeout(120, connect=10),
             headers={"User-Agent": "OpenTechIL-IdeaFinder/0.1"},
         ) as client:
-            if args.provider == "ollama":
+            if args.managed:
+                from idea_finder.mlops import ManagedAnalyzer
+                from idea_finder.mlops_registry import Registry, registry_path
+
+                analyzer = ManagedAnalyzer(
+                    Registry(registry_path(args.db)),
+                    client,
+                    os.getenv("OLLAMA_BASE_URL") or "http://127.0.0.1:11434",
+                    pilot=args.source == "telaviv106-sample",
+                )
+            elif args.provider == "ollama":
                 analyzer = OllamaAnalyzer(
                     client,
                     os.getenv("OLLAMA_BASE_URL") or "http://127.0.0.1:11434",

@@ -102,7 +102,14 @@ class OllamaResponse(BaseModel):
 
 class OllamaAnalyzer:
     def __init__(
-        self, client: httpx.Client, endpoint: str, model: str, *, pilot: bool = False
+        self,
+        client: httpx.Client,
+        endpoint: str,
+        model: str,
+        *,
+        pilot: bool = False,
+        options: dict[str, int | float] | None = None,
+        instructions: str | None = None,
     ) -> None:
         url = HttpUrl(endpoint)
         if url.username or url.password or url.query or url.fragment:
@@ -110,13 +117,18 @@ class OllamaAnalyzer:
         self.client = client
         self.endpoint = str(url).rstrip("/") + "/api/chat"
         self.model = model
+        self.options = options if options is not None else {"temperature": 0, "num_predict": 900}
         version = "106-pilot-v2" if pilot else "json-v2"
         self.name = f"ollama:{model}:{version}"
         self.schema = Analysis.model_json_schema()
         self.instructions = (
-            (PILOT_PROMPT if pilot else PROMPT)
-            + "\nReturn one JSON object matching this schema: "
-            + json.dumps(self.schema)
+            instructions
+            if instructions is not None
+            else (
+                (PILOT_PROMPT if pilot else PROMPT)
+                + "\nReturn one JSON object matching this schema: "
+                + json.dumps(self.schema)
+            )
         )
 
     def request_payload(self, text: str) -> dict[str, object]:
@@ -133,7 +145,7 @@ class OllamaAnalyzer:
                     ),
                 },
             ],
-            "options": {"temperature": 0, "num_predict": 900},
+            "options": self.options,
         }
 
     def analyze(self, text: str) -> Analysis:
