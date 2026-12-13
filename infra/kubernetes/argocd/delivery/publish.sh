@@ -10,3 +10,12 @@ tar -C "$2" --exclude=idea-publication.lock -cf - . |
     ln -sfn "$point" /git/www/next
     mv -Tf /git/www/next /git/www/release.git
   '
+# Notify the two existing Applications only after the Git snapshot is visible.
+# A hard refresh invalidates Argo's cached branch tip without requesting a sync.
+argo=(kubectl --context "$1" --request-timeout=10s -n argocd)
+applications=$("${argo[@]}" get application idea-staging idea-production --ignore-not-found -o name)
+if [[ -n $applications ]]; then
+  while IFS= read -r app; do
+    "${argo[@]}" annotate "$app" argocd.argoproj.io/refresh=hard --overwrite
+  done <<< "$applications"
+fi
