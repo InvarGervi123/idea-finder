@@ -315,6 +315,214 @@
           "expr": "sum(rate(idea_finder_http_request_duration_seconds_bucket{route=\"/\",le=\"0.25\"}[5m])) / sum(rate(idea_finder_http_request_duration_seconds_count{route=\"/\"}[5m]))"
         }
       ]
+    },
+    {
+      "id": 12,
+      "title": "Held-out classification quality",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 48,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "Reference accuracy",
+          "expr": "idea_finder_mlops_evaluation_ai_reference_accuracy"
+        },
+        {
+          "refId": "B",
+          "legendFormat": "Reference F1",
+          "expr": "idea_finder_mlops_evaluation_ai_reference_f1"
+        },
+        {
+          "refId": "C",
+          "legendFormat": "Reference end-to-end category accuracy",
+          "expr": "idea_finder_mlops_evaluation_ai_reference_end_to_end_category_accuracy"
+        },
+        {
+          "refId": "D",
+          "legendFormat": "Human-reviewed accuracy",
+          "expr": "idea_finder_mlops_evaluation_human_validated_accuracy"
+        },
+        {
+          "refId": "E",
+          "legendFormat": "Human-reviewed F1",
+          "expr": "idea_finder_mlops_evaluation_human_validated_f1"
+        },
+        {
+          "refId": "F",
+          "legendFormat": "Human-reviewed end-to-end category accuracy",
+          "expr": "idea_finder_mlops_evaluation_human_validated_end_to_end_category_accuracy"
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "title": "Model inference latency",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 48,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "Evaluation mean",
+          "expr": "idea_finder_mlops_evaluation_mean_latency_seconds"
+        },
+        {
+          "refId": "B",
+          "legendFormat": "Recent ingestion mean",
+          "expr": "idea_finder_mlops_window_mean_latency_seconds"
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "title": "Evaluation throughput",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 56,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "Records/s",
+          "expr": "idea_finder_mlops_evaluation_throughput_records_per_second"
+        }
+      ]
+    },
+    {
+      "id": 15,
+      "title": "Sampled model allocation",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 56,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "Allocation",
+          "expr": "idea_finder_mlops_evaluation_peak_observed_model_memory_bytes"
+        }
+      ]
+    },
+    {
+      "id": 16,
+      "title": "Input drift",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 64,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "Distance",
+          "expr": "idea_finder_mlops_drift"
+        },
+        {
+          "refId": "B",
+          "legendFormat": "Above threshold",
+          "expr": "idea_finder_mlops_drift_alert"
+        }
+      ]
+    },
+    {
+      "id": 17,
+      "title": "Recent classification attempts",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 64,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "Attempts",
+          "expr": "idea_finder_mlops_window_samples"
+        },
+        {
+          "refId": "B",
+          "legendFormat": "Errors",
+          "expr": "idea_finder_mlops_window_errors"
+        }
+      ]
     }
   ]
 }

@@ -24,7 +24,8 @@ jobs:
       - run: ruff check .
       - run: ruff format --check .
       - run: mypy
-      - run: pytest -q
+      - name: Run test suite including deterministic model release and monitoring checks
+        run: pytest -q
       - run: python infra/performance/benchmark.py http --concurrency 1 2 --gate
       - run: idea-finder ingest --provider demo
       - run: idea-finder export

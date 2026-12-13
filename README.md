@@ -210,3 +210,9 @@ and recovery behavior.
 Use the [minimal deployment profiles](infra/resource-optimization/README.md) for low-resource
 hosts. The [resource and cost report](reports/resource-optimization.md) compares Compose and
 Kubernetes, with the tested limits and cost assumptions.
+
+## Managed Ollama releases
+
+The [MLOps runbook](infra/mlops/README.md) covers local evaluation, reviewed labels,
+model promotion and rollback, and Prometheus and Grafana monitoring. See the
+[local validation report](reports/mlops-pipeline.md) for measured Gemma results.

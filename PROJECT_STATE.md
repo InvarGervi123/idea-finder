@@ -116,3 +116,9 @@
 - Verified the release lifecycle and metrics with deterministic fixtures and 32 tests.
   The local Gemma assessment completed all 24 held-out records and failed promotion
   on all three quality thresholds.
+- Added model panels to the existing Compose and Helm Grafana dashboard and
+  included deterministic release checks in the CI test suite. Ruff, mypy,
+  infrastructure validation, dashboard parity, and the HTTP gate passed locally.
+- See the [operations guide](infra/mlops/README.md) and
+  [local benchmark](reports/mlops-pipeline.md). Promotion of a real candidate and
+  validation on human-reviewed production data remain open.
