@@ -48,6 +48,26 @@ class MLOpsCollector(Collector):
         ]
 
 
+class DataQualityCollector(Collector):
+    def __init__(self, store: Store) -> None:
+        self.store = store
+
+    def collect(self) -> list[GaugeMetricFamily]:
+        try:
+            data = self.store.quality_snapshot()
+        except sqlite3.Error:
+            return [
+                GaugeMetricFamily("idea_finder_data_quality_readable", "Quality state readable", 0)
+            ]
+        return [
+            GaugeMetricFamily("idea_finder_data_quality_readable", "Quality state readable", 1),
+            *(
+                GaugeMetricFamily(f"idea_finder_data_quality_{key}", key.replace("_", " "), value)
+                for key, value in data.items()
+            ),
+        ]
+
+
 class JsonFormatter(logging.Formatter):
     def format(self, record: logging.LogRecord) -> str:
         return json.dumps(
@@ -67,6 +87,7 @@ def production_app() -> Flask:
     registry = CollectorRegistry()
     ProcessCollector(registry=registry)
     registry.register(MLOpsCollector(Registry(registry_path(store.path))))
+    registry.register(DataQualityCollector(store))
     requests = Counter(
         "idea_finder_http_requests",
         "Completed HTTP requests",

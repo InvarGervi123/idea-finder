@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import sqlite3
 from collections.abc import Iterator
 from contextlib import closing, contextmanager
@@ -59,6 +60,67 @@ class Store:
                     PRIMARY KEY (source, key)
                 )
             """)
+
+            conn.executescript("""
+                CREATE TABLE IF NOT EXISTS data_quality_batches (
+                    sequence INTEGER PRIMARY KEY,
+                    batch_id TEXT NOT NULL UNIQUE,
+                    report TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS validated_posts (
+                    batch_id TEXT NOT NULL,
+                    source_row INTEGER NOT NULL,
+                    payload TEXT NOT NULL,
+                    PRIMARY KEY (batch_id, source_row)
+                );
+            """)
+
+    def save_quality_batch(
+        self, batch_id: str, report: str, records: list[tuple[int, str]]
+    ) -> None:
+        with self.connect() as conn:
+            added = conn.execute(
+                "INSERT INTO data_quality_batches(batch_id, report) VALUES (?, ?) "
+                "ON CONFLICT(batch_id) DO NOTHING",
+                (batch_id, report),
+            )
+            if added.rowcount:
+                conn.executemany(
+                    "INSERT INTO validated_posts VALUES (?, ?, ?)",
+                    [(batch_id, row, payload) for row, payload in records],
+                )
+
+    def quality_snapshot(self) -> dict[str, float]:
+        with self.connect() as conn:
+            latest = conn.execute(
+                "SELECT report FROM data_quality_batches ORDER BY sequence DESC LIMIT 1"
+            ).fetchone()
+        if latest is None:
+            return {}
+        report = json.loads(latest["report"])
+        data = {
+            f"latest_{key}": float(report[key])
+            for key in (
+                "input_records",
+                "accepted_records",
+                "quarantined_records",
+                "redacted_records",
+            )
+        }
+        data["latest_batch_error"] = float(report["batch_error"] is not None)
+        for reason in (
+            "duplicate",
+            "identity_conflict",
+            "insufficient",
+            "ambiguous",
+            "incomplete",
+            "missing_field",
+            "schema",
+            "inconsistent",
+            "encoding",
+        ):
+            data[f"latest_{reason}_rejects"] = float(report["reasons"].get(reason, 0))
+        return data
 
     def snapshot(self, source: str) -> tuple[str | None, int]:
         with self.connect() as conn:

@@ -128,3 +128,12 @@
 - Added a resumable interactive reviewer for the 24 held-out labels. Verified
   with 33 tests, Ruff and mypy. Human decisions are pending, so both fresh
   evaluations on reviewed labels and any promotion remain pending.
+
+## Data engineering
+
+- `feature/data-engineering` extends `feature/mlops-pipeline` at `f7e9e17`.
+- The bounded JSON batch importer keeps byte-for-byte inputs and row quarantine
+  references locally, writes redacted records to the app SQLite database, and
+  tracks deterministic artifact hashes. The existing MLOps fixture is unchanged.
+- Targeted import, replay, quarantine, privacy, metrics and gate checks passed.
+  The full suite passed with 34 tests, Ruff and mypy.
