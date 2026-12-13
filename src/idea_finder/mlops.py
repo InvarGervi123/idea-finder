@@ -5,6 +5,7 @@ import json
 import logging
 import os
 import sqlite3
+import sys
 from collections import Counter
 from collections.abc import Sequence
 from datetime import UTC, datetime
@@ -16,7 +17,7 @@ import httpx
 from pydantic import BaseModel, ConfigDict, Field
 
 from idea_finder.analyzer import OllamaAnalyzer, redact_contacts
-from idea_finder.evaluation import Case, Dataset, digest, evaluate, get_api
+from idea_finder.evaluation import Case, Dataset, digest, evaluate, get_api, write_json
 from idea_finder.mlops_registry import Registry, input_bucket, registry_path
 from idea_finder.models import Analysis, Category
 
@@ -178,6 +179,85 @@ def correct(
     raise ValueError(f"Unknown source row {source_row}.")
 
 
+class LabelReview(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    fixture_digest: str
+    decisions: dict[int, str] = Field(default_factory=dict)
+
+
+def review_labels(source: Path, output: Path, checkpoint: Path) -> bool:
+    if len({path.resolve() for path in (source, output, checkpoint)}) != 3:
+        raise ValueError("Fixture, reviewed output and checkpoint must be distinct paths.")
+    if output.exists():
+        raise ValueError(f"Reviewed output already exists: {output}")
+    if not sys.stdin.isatty():
+        raise ValueError("Label review requires a human reviewer at an interactive terminal.")
+
+    dataset = Dataset.model_validate_json(source.read_bytes())
+    fixture_hash = digest(dataset.model_dump(mode="json"))
+    review = (
+        LabelReview.model_validate_json(checkpoint.read_bytes())
+        if checkpoint.exists()
+        else LabelReview(fixture_digest=fixture_hash)
+    )
+    choices: dict[str, Category] = {
+        str(index): category for index, category in enumerate(get_args(Category), 1)
+    }
+    actions = {"k", "i", "a"} | choices.keys()
+    source_rows = {case.source_row for case in dataset.cases}
+    if (
+        review.fixture_digest != fixture_hash
+        or review.decisions.keys() - source_rows
+        or set(review.decisions.values()) - actions
+    ):
+        raise ValueError(
+            "Review checkpoint does not match this fixture or contains invalid choices."
+        )
+
+    print("Review each record for an explicit municipal problem or need.")
+    print("k Keep the reference label | i Irrelevant (information) | a Irrelevant (ambiguous)")
+    print(" | ".join(f"{key} {category}" for key, category in choices.items()))
+    print("q Pause and save progress. Blank answers never accept a label.")
+    for index, case in enumerate(dataset.cases, 1):
+        if case.source_row in review.decisions:
+            continue
+        reference = case.expected_category or case.stratum
+        print(f"\n{index}/{len(dataset.cases)}  Source row {case.source_row}")
+        print(f"{case.text}\nReference ({case.label_provenance}) — {reference}")
+        while True:
+            try:
+                action = input("Decision: ").strip().lower()
+            except (EOFError, KeyboardInterrupt):
+                action = "q"
+            if action == "q":
+                print(f"\nReview paused at {len(review.decisions)}/{len(dataset.cases)} records.")
+                return False
+            if action in actions:
+                break
+            print("Enter k, i, a, a category number, or q.")
+        review.decisions[case.source_row] = action
+        write_json(checkpoint, review.model_dump(mode="json"))
+
+    confirmation = f"Finalize all {len(dataset.cases)} human decisions? Type 'finalize': "
+    try:
+        if input(confirmation).strip() != "finalize":
+            return False
+    except (EOFError, KeyboardInterrupt):
+        return False
+
+    corrected = dataset
+    for case in dataset.cases:
+        action = review.decisions[case.source_row]
+        category = case.expected_category if action == "k" else choices.get(action)
+        ambiguous = action == "a" or (action == "k" and case.stratum == "ambiguous")
+        corrected = correct(corrected, case.source_row, category, ambiguous)
+    with output.open("x", encoding="utf-8") as stream:
+        stream.write(corrected.model_dump_json(indent=2) + "\n")
+    print(f"Wrote {len(corrected.cases)} reviewed labels to {output}.")
+    return True
+
+
 class ManagedAnalyzer:
     def __init__(
         self, registry: Registry, client: httpx.Client, endpoint: str, *, pilot: bool
@@ -260,6 +340,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     commands.add_parser("status")
     show = commands.add_parser("show")
     show.add_argument("id")
+    review = commands.add_parser("review", help="Review all labels interactively")
+    review.add_argument("--dataset", type=Path, required=True)
+    review.add_argument("--output", type=Path, required=True)
+    review.add_argument("--checkpoint", type=Path, required=True)
     correction = commands.add_parser("correct")
     correction.add_argument("--dataset", type=Path, required=True)
     correction.add_argument("--output", type=Path, required=True)
@@ -294,6 +378,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                     instructions=instructions,
                 )
                 print(assess(registry, dataset, analyzer, pilot=pilot, cache=args.cache))
+        elif args.command == "review":
+            return 0 if review_labels(args.dataset, args.output, args.checkpoint) else 2
         elif args.command == "correct":
             corrected = correct(
                 dataset, args.source_row, args.category, args.irrelevant == "ambiguous"

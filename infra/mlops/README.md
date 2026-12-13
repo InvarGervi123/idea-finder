@@ -51,6 +51,40 @@ cases cannot establish the category accuracy floor. This workflow changes refere
 labels for evaluation. Previously stored ingestion results retain their recorded
 prediction and provider.
 
+## Review the full held-out set
+
+Run this from an interactive terminal. A reviewer should read each original Hebrew
+record and explicitly keep its reference, change its category, or mark it irrelevant
+as informational or ambiguous. Model predictions are hidden during review.
+
+```sh
+.venv/bin/python -m idea_finder.mlops review \
+  --dataset evaluation/held-out.json \
+  --checkpoint data/held-out-review-progress.json \
+  --output data/held-out-reviewed.json
+```
+
+Use one reviewer process per checkpoint. Type `q` or press Ctrl+C to pause. Repeat
+the same command to resume. The checkpoint stores explicit choices against the
+original dataset digest. The output is written only after all 24 records have a
+decision and the reviewer types `finalize`. Both confirmed and corrected decisions
+then carry `human_validated`. The original fixture stays intact. Keep the completed
+checkpoint as an audit artifact and hand off the reviewed JSON for evaluation.
+
+Run both installed models against that exact reviewed file with the default 106
+prompt and settings. Point each command at the local Ollama server that has the
+specified model installed. Record both returned IDs in the same registry.
+
+```sh
+python -m idea_finder.mlops evaluate --dataset data/held-out-reviewed.json --model qwen3:4b-instruct
+python -m idea_finder.mlops evaluate --dataset data/held-out-reviewed.json --model gemma3:1b
+```
+
+Compare the `human_validated` group and live measurements. Use the existing
+promotion command for the selected candidate only if it meets the gates below.
+If a release is already active, its comparison assessment must use the reviewed
+dataset too.
+
 ## Promote and roll back
 
 ```sh

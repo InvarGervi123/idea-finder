@@ -6,7 +6,7 @@ import pytest
 
 from idea_finder.analyzer import OllamaAnalyzer
 from idea_finder.evaluation import Dataset, digest
-from idea_finder.mlops import ManagedAnalyzer, assess, correct, deploy
+from idea_finder.mlops import ManagedAnalyzer, assess, correct, deploy, review_labels
 from idea_finder.mlops_registry import Registry
 from idea_finder.operations import production_app
 
@@ -95,3 +95,35 @@ def test_managed_lifecycle_and_metrics(tmp_path, monkeypatch):
         assert registry.snapshot()["window_errors"] == 1
         assert deploy(registry, None) == first
         assert "drift" not in registry.snapshot()
+
+
+def test_review_resumes_and_finalizes_explicit_decisions(tmp_path, monkeypatch):
+    source = tmp_path / "fixture.json"
+    checkpoint = tmp_path / "checkpoint.json"
+    output = tmp_path / "reviewed.json"
+    fixture = Dataset.model_validate_json(Path("evaluation/held-out.json").read_bytes())
+    first, second = fixture.cases[:2]
+    fixture = fixture.model_copy(
+        update={
+            "cases": [
+                first.model_copy(update={"text": "Synthetic example 1"}),
+                second.model_copy(update={"text": "Synthetic example 2"}),
+            ],
+        }
+    )
+    source.write_text(fixture.model_dump_json())
+    monkeypatch.setattr("sys.stdin.isatty", lambda: True)
+    answers = iter(["", "k", "q"])
+    monkeypatch.setattr("builtins.input", lambda _: next(answers))
+    assert review_labels(source, output, checkpoint) is False
+    assert not output.exists()
+    assert json.loads(checkpoint.read_text())["decisions"] == {str(first.source_row): "k"}
+
+    answers = iter(["a", "finalize"])
+    assert review_labels(source, output, checkpoint) is True
+    reviewed = Dataset.model_validate_json(output.read_bytes())
+    assert all(case.label_provenance == "human_validated" for case in reviewed.cases)
+    assert reviewed.cases[0].expected_category == first.expected_category
+    assert reviewed.cases[1].stratum == "ambiguous"
+    assert reviewed.cases[1].expected_category is None
+    assert Dataset.model_validate_json(source.read_bytes()) == fixture
