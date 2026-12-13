@@ -152,3 +152,11 @@
 - Verified 35 tests including synthetic promotion, rejection, inference failure,
   privacy, retry, SQLite and dashboard behavior. Expanded existing Compose and
   Kind smoke scripts to check quality metrics and state survival.
+- Verified both Compose and Kind stacks, followed by five Compose fault drills.
+  Kind rollback took 7 s and retained the claim, classifications and quality rows.
+- Fresh-target recovery measured 18.685 s in Compose and 75.059 s in Kind.
+  Secret scanning and a 116-component SBOM passed. Both vulnerability advisory
+  downloads timed out. Hosted CI and real managed inference remain unverified.
+- See the [architecture and ADRs](docs/architecture.md), [Hebrew guide](docs/architecture.he.md)
+  and [verification report](reports/system-integration.md). No model was promoted
+  outside isolated synthetic tests. Human review remains pending.

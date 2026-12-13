@@ -266,3 +266,33 @@ distinct import and its quarantine counts.
 
 See the [measured validation report](reports/data-quality.md). The held-out
 model labels remain AI references pending human review.
+
+## Launch and validate the integrated stack
+
+From the repository root, with Docker Compose, Python and curl installed:
+
+```sh
+infra/smoke.sh --build
+```
+
+This starts a disposable Compose project with loopback ports, loads synthetic
+data, checks service isolation and monitoring, and restores a SQLite snapshot.
+The script removes the temporary project on exit. For persistent deployment
+follow the [operations guide](infra/OPERATIONS.md).
+
+To classify an imported clean batch, use its report's batch ID and the same
+application database:
+
+```sh
+idea-finder --db data/ideas.sqlite3 ingest --provider ollama --managed --batch "$BATCH_ID"
+```
+
+This requires a promoted general-profile Ollama assessment. The command enforces
+the data gate again before opening the inference path. For batches beyond the
+per-invocation limit, use `--limit` and `--offset` to process successive pages.
+The current live model assessments failed the quality thresholds. The integrated
+managed path is verified with synthetic model responses.
+
+[Architecture and component tradeoffs](docs/architecture.md) ·
+[Architecture decisions](docs/adr/) · [מדריך למפתח התשתית](docs/architecture.he.md) ·
+[Integration results](reports/system-integration.md)

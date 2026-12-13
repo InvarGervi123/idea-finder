@@ -108,3 +108,15 @@ It deletes the workload resources and database volume or the entire Kind cluster
 reconstructs from the surviving controller-side inputs. The Kubernetes run uses fresh
 Terraform state for the replacement. Evidence stays in a private temporary directory.
 See the [measured results](../../reports/disaster-recovery.md).
+
+## Model and data quality state
+
+The app SQLite snapshot includes the data quality reports and validated records.
+For managed inference, back up the registry SQLite independently using its SQLite
+online backup interface. Preserve the raw, processed and quarantine artifacts and
+the exact Ollama manifests and model weights in restricted external storage.
+Fence all writers if you need a consistent checkpoint across these resources.
+After restore, verify the artifact hashes recorded by the import, the promoted
+assessment ID, and the installed Ollama digest and server version before
+resuming managed ingestion. Record these checks alongside the application
+recovery evidence. See [ADR 0003](../../docs/adr/0003-coordinate-recoverable-state.md).
