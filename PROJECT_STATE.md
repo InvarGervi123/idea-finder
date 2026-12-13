@@ -122,3 +122,9 @@
 - See the [operations guide](infra/mlops/README.md) and
   [local benchmark](reports/mlops-pipeline.md). Promotion of a real candidate and
   validation on human-reviewed production data remain open.
+- Compared installed Qwen 4B and Gemma 1B on identical held-out inputs and request
+  settings. Qwen reached 70.83% accuracy, 66.67% F1 and 75.00% end-to-end category
+  accuracy. Both failed promotion floors on the AI reference labels.
+- Added a resumable interactive reviewer for the 24 held-out labels. Verified
+  with 33 tests, Ruff and mypy. Human decisions are pending, so both fresh
+  evaluations on reviewed labels and any promotion remain pending.

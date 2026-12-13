@@ -42,3 +42,44 @@ not estimate tail latency, concurrent capacity, or cold-start cost.
 | Request template | `36d53eb6726de1c78a79db0f5848245256e5359d6e9322b0ffb36bf83ea365b0` |
 
 Reproduction and deployment instructions are in the [MLOps runbook](../infra/mlops/README.md).
+
+## Qwen comparison on the same held-out fixture
+
+On December 13, 2026, the installed `qwen3:4b-instruct` completed 24 uncached
+calls on the same host and Ollama 0.40.19. A pilot record warmed Qwen before the
+timed run. Both assessments used the same fixture digest, system prompt, JSON
+schema, temperature, context, prediction cap, seed, and sequential execution.
+The registry request templates match after excluding the model tag.
+
+| Measure | Gemma 1B | Qwen 4B |
+| --- | ---: | ---: |
+| Successful live calls / total | 24 / 24 | 24 / 24 |
+| Relevance accuracy | 33.33% | 70.83% |
+| Relevance F1 | 50.00% | 66.67% |
+| Category accuracy among correctly detected relevant cases | 12.50% (1/8) | 85.71% (6/7) |
+| End-to-end category accuracy across all reference-relevant cases | 12.50% (1/8) | 75.00% (6/8) |
+| False positives / false negatives | 16 / 0 | 6 / 1 |
+| Mean inference request latency | 3.125 s | 5.800 s |
+| Median inference request latency | 3.143 s | 7.536 s |
+| Sequential inference throughput | 0.320 records/s | 0.172 records/s |
+| Maximum sampled Ollama model allocation | 883,173,621 bytes | 3,186,108,660 bytes |
+| Model allocation samples | 24 | 24 |
+
+Qwen made 10 fewer false-positive calls and missed one of eight reference-relevant
+records. Its end-to-end category accuracy passed the 0.65 floor. Its relevance
+accuracy and F1 fell below the 0.75 floors. The registry had no active deployment
+after the comparison. The two runs happened at different times and used different
+warmup inputs. Performance figures describe each sequential run, including any
+model-specific prompt or generation behavior. The timings do not isolate model
+size or establish a production performance ratio.
+
+| Qwen artifact | SHA-256 |
+| --- | --- |
+| Registry assessment | `3b88db881c1c4e05e0e335a062a4d95b7bf40188e7f9e40333ea9aee2e70fa89` |
+| Ollama model manifest | `0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0` |
+| Request template | `89fa0de19b04662666d1977c0c2d388c884e1380578d5c549035229c0474d5a8` |
+
+Human review is pending. The frozen fixture still labels all 24 rows
+`ai_reference`. Follow the [interactive review procedure](../infra/mlops/README.md#review-the-full-held-out-set)
+to produce the reviewed fixture before rerunning either model or considering
+promotion.
