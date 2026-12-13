@@ -1,0 +1,31 @@
+extensions:
+  jaeger_storage:
+    backends:
+      local:
+        memory:
+          max_traces: 1000
+  jaeger_query:
+    storage:
+      traces: local
+    http:
+      endpoint: 0.0.0.0:16686
+    grpc:
+      endpoint: 127.0.0.1:16685
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+        max_request_body_size: 1048576
+exporters:
+  jaeger_storage_exporter:
+    trace_storage: local
+service:
+  telemetry:
+    traces:
+      level: none
+  extensions: [jaeger_storage, jaeger_query]
+  pipelines:
+    traces:
+      receivers: [otlp]
+      exporters: [jaeger_storage_exporter]

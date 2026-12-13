@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, TypedDict
 
 from idea_finder.models import Analysis, Evidence, Insight, Post, ValidatedPost
+from idea_finder.tracing import database_span, span
 
 if TYPE_CHECKING:
     from idea_finder.analyzer import Analyzer
@@ -181,14 +182,16 @@ class Store:
 
     @contextmanager
     def connect(self) -> Iterator[sqlite3.Connection]:
-        conn = sqlite3.connect(self.path, timeout=self.timeout)
-        conn.row_factory = sqlite3.Row
-        try:
-            with conn:
-                yield conn
-        finally:
-            conn.close()
+        with database_span("sqlite.transaction"):
+            conn = sqlite3.connect(self.path, timeout=self.timeout)
+            conn.row_factory = sqlite3.Row
+            try:
+                with conn:
+                    yield conn
+            finally:
+                conn.close()
 
+    @span("ingest.record")
     def record(self, post: Post | ValidatedPost, analyzer: Analyzer) -> str:
         # Coordinate ingestion across processes without holding the SQLite writer lock.
         lock_path = self.path.resolve().with_suffix(self.path.suffix + ".ingest.lock")
@@ -201,11 +204,12 @@ class Store:
         predicate = "provider = ? AND ((source = ? AND external_id = ?) OR url = ?)"
         with self.connect() as conn:
             existing = conn.execute(f"SELECT 1 FROM results WHERE {predicate}", identity).fetchone()
-        analysis = (
-            None
-            if existing
-            else Analysis.model_validate_json(analyzer.analyze(post.text).model_dump_json())
-        )
+        analysis = None
+        if not existing:
+            with span("analysis.classify"):
+                analysis = Analysis.model_validate_json(
+                    analyzer.analyze(post.text).model_dump_json()
+                )
         with self.connect() as conn:
             conn.execute("BEGIN IMMEDIATE")
             duplicate = conn.execute(

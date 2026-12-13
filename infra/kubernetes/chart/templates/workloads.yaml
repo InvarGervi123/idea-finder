@@ -74,6 +74,11 @@ spec:
           {{- if eq $name "app" }}
           env:
             - {name: IDEA_FINDER_DB, value: /var/lib/idea-finder/ideas.sqlite3}
+            {{- if $root.Values.tracing.enabled }}
+            - {name: OTEL_EXPORTER_OTLP_TRACES_ENDPOINT, value: "http://idea-otel-collector:4318/v1/traces"}
+            - {name: IDEA_FINDER_TRACE_SAMPLE_RATIO, value: {{ $root.Values.tracing.sampleRatio | quote }}}
+            - {name: IDEA_FINDER_TRUST_TRACEPARENT, value: {{ ternary "1" "0" $root.Values.tracing.trustTraceparent | quote }}}
+            {{- end }}
             {{- if or $values.ollamaURL $root.Values.ollama.enabled }}
             - {name: OLLAMA_BASE_URL, value: {{ default (printf "http://%s-ollama:11434" $root.Release.Name) $values.ollamaURL | quote }}}
             {{- end }}

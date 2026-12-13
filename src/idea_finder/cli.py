@@ -24,6 +24,7 @@ from idea_finder.scrapers.nyc311 import NYC311Source
 from idea_finder.scrapers.sample import SampleSource
 from idea_finder.scrapers.tel_aviv_sample import TelAviv106Sample
 from idea_finder.storage import Store
+from idea_finder.tracing import span
 
 
 def main() -> int:
@@ -64,6 +65,9 @@ def main() -> int:
     if args.command == "ingest" and args.provider not in {"openai", "ollama", "demo"}:
         parser.error("Choose an analysis provider from openai, ollama or demo.")
     try:
+        if args.command == "ingest":
+            with span("ingest.command"):
+                return run(args, parser)
         return run(args, parser)
     except ValidationError:
         print("Source data or model output failed schema validation.", file=sys.stderr)

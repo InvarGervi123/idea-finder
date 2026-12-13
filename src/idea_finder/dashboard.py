@@ -6,6 +6,7 @@ from pydantic import HttpUrl, ValidationError
 
 from idea_finder.patterns import HEBREW_TOPICS, recurring_reports, trends
 from idea_finder.storage import Result, Store
+from idea_finder.tracing import instrument_flask
 
 HEBREW = {
     "Municipal Idea Finder": "מגלים צרכים עירוניים",
@@ -67,6 +68,7 @@ ENGLISH = {
 
 def create_app(store: Store) -> Flask:
     app = Flask(__name__)
+    instrument_flask(app)
 
     @app.after_request
     def secure_response(response: Response) -> Response:

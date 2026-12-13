@@ -67,6 +67,8 @@ jobs:
           python infra/security/audit-report.py "$RUNNER_TEMP/security" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Test the Compose stack and SQLite recovery
         run: infra/smoke.sh
+      - name: Verify Jaeger traces and Collector outage recovery
+        run: timeout 150 infra/tracing/smoke.sh
       - name: Verify isolated fault recovery
         run: infra/performance/chaos.sh
       - name: Install pinned Kubernetes verification tools
@@ -104,6 +106,7 @@ jobs:
           docker image save --platform linux/amd64 ollama/ollama:0.40.21 \
             prom/prometheus:v3.13.6-distroless grafana/grafana:13.3.2 | \
             docker exec -i idea-ci-control-plane ctr -n k8s.io images import --platform linux/amd64 -
+          kubectl kustomize infra/kubernetes/chart/files/tracing | kubectl apply --dry-run=server -f -
           helm lint infra/kubernetes/chart --strict -f infra/kubernetes/chart/values-delivery.yaml
           infra/kubernetes/argocd/delivery/install.sh kind-idea-ci
           timeout 700 infra/kubernetes/argocd/delivery/drill.sh kind-idea-ci

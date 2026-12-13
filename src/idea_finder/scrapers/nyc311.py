@@ -3,9 +3,11 @@ from time import sleep
 from zoneinfo import ZoneInfo
 
 import httpx
+from opentelemetry.trace import SpanKind
 from pydantic import BaseModel, TypeAdapter
 
 from idea_finder.models import Post
+from idea_finder.tracing import http_status, span
 
 ENDPOINT = "https://data.cityofnewyork.us/resource/erm2-nwe9.json"
 VIEW = "https://data.cityofnewyork.us/resource/erm2-nwe9.json?unique_key="
@@ -29,15 +31,18 @@ class NYC311Source:
             raise ValueError("NYC 311 limits must be between 1 and 100.")
         # One bounded query per scan. Pause before each request, including manual reruns.
         sleep(1)
-        response = self.client.get(
-            ENDPOINT,
-            params={
-                "$select": FIELDS,
-                "$order": "created_date DESC, unique_key DESC",
-                "$limit": str(limit),
-            },
-            headers=self.headers,
-        )
+        with span("HTTP nyc311.fetch", kind=SpanKind.CLIENT) as current:
+            current.set_attribute("http.request.method", "GET")
+            response = self.client.get(
+                ENDPOINT,
+                params={
+                    "$select": FIELDS,
+                    "$order": "created_date DESC, unique_key DESC",
+                    "$limit": str(limit),
+                },
+                headers=self.headers,
+            )
+            http_status(current, response.status_code, client=True)
         if response.status_code == 429:
             retry = response.headers.get("Retry-After", "unavailable")
             raise ValueError(f"NYC Open Data rate limit reached. Retry-After: {retry}.")

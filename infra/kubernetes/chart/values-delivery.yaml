@@ -13,3 +13,7 @@ grafana:
   imagePullPolicy: Never
 delivery:
   postSync: true
+tracing:
+  enabled: true
+  sampleRatio: "1"
+  trustTraceparent: true

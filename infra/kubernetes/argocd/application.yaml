@@ -7,13 +7,15 @@ spec:
   project: idea-finder
   source:
     repoURL: https://github.com/OpenTechIL/idea-finder.git
-    targetRevision: feature/kubernetes-gitops
+    targetRevision: feature/distributed-tracing
     path: infra/kubernetes/chart
     helm:
       valuesObject:
         app:
           # Replace with a registry digest before syncing.
           image: registry.example.com/idea-finder:replace-me
+        tracing:
+          enabled: true
   destination:
     server: https://kubernetes.default.svc
     namespace: idea-finder

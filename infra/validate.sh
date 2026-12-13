@@ -2,7 +2,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-docker compose --env-file .env.example --profile monitoring --profile ops config --format json |
+docker compose --env-file .env.example -f compose.yaml -f compose.tracing.yaml \
+  --profile monitoring --profile ops config --format json |
   python -c '
 import json
 import sys
@@ -19,7 +20,7 @@ for name, service in services.items():
     ):
         sys.exit(f"{name} violates the Compose privilege boundary")
     ports = service.get("ports", [])
-    if (name not in {"app", "grafana"} and ports) or any(
+    if (name not in {"app", "grafana", "idea-jaeger"} and ports) or any(
         port.get("host_ip") != "127.0.0.1" for port in ports
     ):
         sys.exit(f"{name} violates the Compose port exposure policy")
@@ -30,10 +31,10 @@ for name, service in services.items():
             or mount["target"].endswith("/docker.sock")
         ):
             sys.exit(f"{name} has an unsafe Compose bind mount")
-for name in ("app", "backup", "ollama", "prometheus"):
+for name in ("app", "backup", "ollama", "prometheus", "idea-otel-collector", "idea-jaeger"):
     if not services[name].get("read_only"):
         sys.exit(f"{name} must have a read-only root filesystem")
-for name in ("ollama", "prometheus", "grafana"):
+for name in ("ollama", "prometheus", "grafana", "idea-otel-collector", "idea-jaeger"):
     if "@sha256:" not in services[name]["image"]:
         sys.exit(f"{name} must use a digest-pinned image in the default Compose configuration")
 for name in ("app", "backup", "ollama"):
@@ -52,3 +53,4 @@ bash -n infra/disaster-recovery/recover.sh
 bash -n infra/disaster-recovery/drill.sh
 bash -n infra/resource-optimization/ollama-check.sh
 docker compose --env-file .env.example -f compose.yaml -f compose.minimal.yaml config --quiet
+bash -n infra/tracing/smoke.sh

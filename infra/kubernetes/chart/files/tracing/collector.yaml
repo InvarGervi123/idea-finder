@@ -1,0 +1,32 @@
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+        max_request_body_size: 1048576
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 96
+    spike_limit_mib: 24
+  batch:
+    timeout: 500ms
+    send_batch_size: 128
+    send_batch_max_size: 128
+exporters:
+  otlp_http/jaeger:
+    endpoint: http://idea-jaeger:4318
+    timeout: 2s
+    sending_queue:
+      queue_size: 16
+      num_consumers: 1
+    retry_on_failure:
+      initial_interval: 1s
+      max_interval: 2s
+      max_elapsed_time: 5s
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [otlp_http/jaeger]

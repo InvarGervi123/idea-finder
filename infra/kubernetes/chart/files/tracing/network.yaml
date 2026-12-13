@@ -1,0 +1,70 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: idea-app-trace-egress
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: idea-finder
+      app.kubernetes.io/component: app
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: idea-otel-collector
+      ports:
+        - {port: 4318, protocol: TCP}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: idea-otel-collector
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: idea-otel-collector
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: idea-finder
+              app.kubernetes.io/component: app
+      ports:
+        - {port: 4318, protocol: TCP}
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: idea-jaeger
+      ports:
+        - {port: 4318, protocol: TCP}
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - {port: 53, protocol: UDP}
+        - {port: 53, protocol: TCP}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: idea-jaeger
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: idea-jaeger
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: idea-otel-collector
+      ports:
+        - {port: 4318, protocol: TCP}
+  egress: []

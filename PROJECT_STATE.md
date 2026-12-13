@@ -179,3 +179,14 @@
 - See the [GitOps runbook](infra/kubernetes/argocd/delivery/README.md) and
   [measured reconciliation report](reports/gitops-automation.md). The two local
   environments were retained on kind-chaoslab. Human model-label review is pending.
+
+## Distributed tracing
+
+- `feature/distributed-tracing` extends `feature/gitops-automation` at `61fb6c4`.
+- Added sampled OTLP/HTTP tracing of real application boundaries with bounded
+  buffers, a private Collector/Jaeger path, and opt-in trusted W3C context.
+- Verified 40 tests, static checks, a local Compose Collector outage and
+  recovery, and a restricted Kind Helm deployment. Trace IDs and assertions
+  are recorded in the [verification report](reports/distributed-tracing.md).
+- The [tracing runbook](infra/tracing/README.md) covers Compose, Helm, Kustomize,
+  Argo CD integration, and ephemeral Jaeger storage.

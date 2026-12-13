@@ -1,0 +1,64 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: idea-otel-collector
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: idea-otel-collector
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: idea-otel-collector
+      annotations:
+        checksum/config: collector-config-checksum
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: collector
+          image: otel/opentelemetry-collector:0.153.0@sha256:6ed874ea083d67a3085acfc75343f2ad11d9abe6006d7ea4a16e2dba9af14e49
+          args: [--config=/etc/tracing/collector.yaml]
+          env:
+            - {name: GOMEMLIMIT, value: 72MiB}
+          ports:
+            - {name: otlp-http, containerPort: 4318}
+          readinessProbe:
+            tcpSocket: {port: otlp-http}
+            periodSeconds: 3
+          livenessProbe:
+            tcpSocket: {port: otlp-http}
+            periodSeconds: 10
+          resources:
+            requests: {cpu: 25m, memory: 48Mi}
+            limits: {cpu: 500m, memory: 128Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - {name: config, mountPath: /etc/tracing, readOnly: true}
+      volumes:
+        - name: config
+          configMap:
+            name: idea-otel-collector
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: idea-otel-collector
+spec:
+  selector:
+    app.kubernetes.io/name: idea-otel-collector
+  ports:
+    - {name: otlp-http, port: 4318}

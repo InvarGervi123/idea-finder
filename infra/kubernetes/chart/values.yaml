@@ -50,3 +50,8 @@ delivery:
   postSync: false
   # Change this nonsecret marker to record which Git release is on the pod.
   revisionMarker: ""
+
+tracing:
+  enabled: false
+  sampleRatio: "0.05"
+  trustTraceparent: false

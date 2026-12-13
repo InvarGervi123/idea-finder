@@ -1,0 +1,18 @@
+{{- if .Values.tracing.enabled }}
+{{- $root := . }}
+{{- range $config, $name := dict "collector" "idea-otel-collector" "jaeger" "idea-jaeger" }}
+{{- $contents := $root.Files.Get (printf "files/tracing/%s.yaml" $config) }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}
+data:
+  {{ $config }}.yaml: |
+    {{- $contents | nindent 4 }}
+---
+{{ $root.Files.Get (printf "files/tracing/%s-workload.yaml" $config) | replace (printf "%s-config-checksum" $config) ($contents | sha256sum) }}
+{{- end }}
+---
+{{ .Files.Get "files/tracing/network.yaml" }}
+{{- end }}

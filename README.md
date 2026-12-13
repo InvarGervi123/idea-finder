@@ -204,6 +204,7 @@ The [security assessment](reports/security-hardening.md) records the trust bound
 local security checks, and structured classification results.
 
 The [Kubernetes deployment guide](infra/kubernetes/README.md) covers Helm and Argo CD.
+The [distributed tracing guide](infra/tracing/README.md) covers OTLP, Jaeger and smoke tests.
 See the [Kind verification report](reports/kubernetes-gitops.md) for observed rollout
 and recovery behavior.
 

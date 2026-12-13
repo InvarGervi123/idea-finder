@@ -9,6 +9,8 @@ from contextlib import closing, contextmanager
 from pathlib import Path
 from typing import Any
 
+from idea_finder.tracing import database_span
+
 WINDOW = 200
 MIN_SAMPLES = 20
 DRIFT_LIMIT = 0.25
@@ -47,7 +49,11 @@ class Registry:
         else:
             self.path.parent.mkdir(parents=True, exist_ok=True)
             target = str(self.path)
-        with closing(sqlite3.connect(target, uri=read_only, timeout=2)) as conn, conn:
+        with (
+            database_span("sqlite.registry"),
+            closing(sqlite3.connect(target, uri=read_only, timeout=2)) as conn,
+            conn,
+        ):
             if not read_only:
                 conn.executescript("""
                     CREATE TABLE IF NOT EXISTS assessments (

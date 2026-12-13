@@ -3,6 +3,9 @@ from contextlib import contextmanager
 from time import monotonic, sleep
 
 import httpx
+from opentelemetry.trace import SpanKind
+
+from idea_finder.tracing import http_status, span
 
 
 class PublicHTTP:
@@ -19,7 +22,12 @@ class PublicHTTP:
         for attempt in range(3):
             sleep(max(0, self.last_request + self.interval - monotonic()))
             self.last_request = monotonic()
-            with self.client.stream("GET", url, headers=headers) as response:
+            with (
+                span("HTTP public.download", kind=SpanKind.CLIENT) as current,
+                self.client.stream("GET", url, headers=headers) as response,
+            ):
+                current.set_attribute("http.request.method", "GET")
+                http_status(current, response.status_code, client=True)
                 # Respect the publisher's instruction by deferring the scan on 429.
                 if response.status_code == 429:
                     raise ValueError("Publisher rate limited the download")

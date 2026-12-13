@@ -150,6 +150,7 @@ deploy_env staging
 wait_status idea-staging "$initial" healthy
 printf 'Initial staging deployment and PostSync: %ss\n' "$((SECONDS-start))"
 seed idea-staging
+infra/tracing/smoke.sh "$context" idea-staging
 
 start=$SECONDS
 promotion
