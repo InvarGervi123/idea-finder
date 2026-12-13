@@ -1,0 +1,21 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: idea-delivery
+  namespace: argocd
+spec:
+  description: Local Idea Finder staging and production-like environments
+  sourceRepos:
+    - git://idea-gitops-repo.argocd.svc.cluster.local/release.git
+  destinations:
+    - {server: "https://kubernetes.default.svc", namespace: idea-staging}
+    - {server: "https://kubernetes.default.svc", namespace: idea-production}
+  clusterResourceWhitelist: []
+  namespaceResourceWhitelist:
+    - {group: "", kind: ServiceAccount}
+    - {group: "", kind: Service}
+    - {group: "", kind: PersistentVolumeClaim}
+    - {group: "", kind: ConfigMap}
+    - {group: apps, kind: Deployment}
+    - {group: batch, kind: Job}
+    - {group: networking.k8s.io, kind: NetworkPolicy}

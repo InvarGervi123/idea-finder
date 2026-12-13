@@ -1,0 +1,82 @@
+{{- if .Values.delivery.postSync }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ .Release.Name }}-release-check
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation,HookSucceeded
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 110
+  template:
+    metadata:
+      labels:
+        {{- include "idea.selector" (dict "root" . "component" "release-check") | nindent 8 }}
+    spec:
+      serviceAccountName: {{ .Release.Name }}
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: verify
+          image: {{ .Values.app.image | quote }}
+          imagePullPolicy: {{ .Values.app.imagePullPolicy }}
+          command: ["python", "-c"]
+          args:
+            - |
+              {{- .Files.Get "checks/post-sync.py" | nindent 14 }}
+          env:
+            - {name: RELEASE_NAME, value: {{ .Release.Name | quote }}}
+            - {name: VERIFY_OLLAMA, value: {{ .Values.ollama.enabled | quote }}}
+            - {name: VERIFY_MONITORING, value: {{ .Values.monitoring.enabled | quote }}}
+          resources:
+            requests: {cpu: 50m, memory: 48Mi}
+            limits: {cpu: 250m, memory: 128Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - {name: scratch, mountPath: /tmp}
+      volumes:
+        - name: scratch
+          emptyDir: {sizeLimit: 16Mi}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-release-check
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "idea.selector" (dict "root" . "component" "release-check") | nindent 6 }}
+  policyTypes: [Ingress, Egress]
+  ingress: []
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Values.network.dnsNamespace | quote }}
+          podSelector:
+            matchLabels:
+              {{- toYaml .Values.network.dnsPodLabels | nindent 14 }}
+      ports:
+        - {port: 53, protocol: UDP}
+        - {port: 53, protocol: TCP}
+    {{- range $name, $component := include "idea.components" . | fromYaml }}
+    - to:
+        - podSelector:
+            matchLabels:
+              {{- include "idea.selector" (dict "root" $ "component" $name) | nindent 14 }}
+      ports:
+        - {port: {{ $component.port }}, protocol: TCP}
+    {{- end }}
+{{- end }}

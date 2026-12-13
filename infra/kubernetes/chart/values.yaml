@@ -46,3 +46,7 @@ network:
   # Explicit operator-managed NetworkPolicyPeer allowlists for outbound HTTPS.
   appHTTPSPeers: []
   ollamaHTTPSPeers: []
+delivery:
+  postSync: false
+  # Change this nonsecret marker to record which Git release is on the pod.
+  revisionMarker: ""

@@ -8,6 +8,9 @@
 {{- else if eq $name "prometheus" }}
 {{- $ingress = append $ingress (dict "podSelector" (dict "matchLabels" (include "idea.selector" (dict "root" $root "component" "grafana") | fromYaml))) }}
 {{- end }}
+{{- if $root.Values.delivery.postSync }}
+{{- $ingress = append $ingress (dict "podSelector" (dict "matchLabels" (include "idea.selector" (dict "root" $root "component" "release-check") | fromYaml))) }}
+{{- end }}
 {{- $ingress = concat $ingress (default (list) (index $root.Values.network (printf "%sIngressPeers" $name))) }}
 {{- $destination := "" }}
 {{- if and (eq $name "app") $root.Values.ollama.enabled }}

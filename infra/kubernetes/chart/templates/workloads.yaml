@@ -21,9 +21,13 @@ spec:
     metadata:
       labels:
         {{- include "idea.selector" $meta | nindent 8 }}
-      {{- if or (eq $name "prometheus") (eq $name "grafana") }}
+      {{- if or (eq $name "prometheus") (eq $name "grafana") (and (eq $name "app") $root.Values.delivery.revisionMarker) }}
       annotations:
+        {{- if eq $name "app" }}
+        idea-finder.io/release-marker: {{ $root.Values.delivery.revisionMarker | quote }}
+        {{- else }}
         checksum/monitoring: {{ include (print $root.Template.BasePath "/monitoring.yaml") $root | sha256sum }}
+        {{- end }}
       {{- end }}
     spec:
       serviceAccountName: {{ $root.Release.Name }}

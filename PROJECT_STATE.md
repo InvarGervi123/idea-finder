@@ -161,4 +161,13 @@
   and [verification report](reports/system-integration.md). No model was promoted
   outside isolated synthetic tests. Human review remains pending.
 - GitHub Actions run 49094567976 passed Python 3.11 and 3.13 and infrastructure
-  checks at `ddf4ad3), including the hosted image vulnerability gate.
+  checks at `ddf4ad3`, including the hosted image vulnerability gate.
+
+## GitOps automation
+
+- `feature/gitops-automation` extends `feature/system-integration` at `d9c841b`.
+- Added restricted Argo CD staging and production-like applications using the
+  same chart. Full PostSync results for an exact staging revision gate the Git
+  production ref. Local Git hooks guard the ref and publish changes automatically.
+- Promotion policy and rendered-hook checks passed. The native Git fixture and
+  PostSync reconciled both environments in the existing Kind cluster.

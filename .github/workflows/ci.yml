@@ -86,7 +86,7 @@ jobs:
           tar -xzf helm.tar.gz --strip-components=1 linux-amd64/helm
           chmod +x kind kubectl
           echo "$TOOL_BIN" >> "$GITHUB_PATH"
-      - name: Validate the chart and verify Kubernetes rollout and rollback
+      - name: Validate Helm and exercise Argo CD delivery on Kind
         run: |
           set -o pipefail
           trap 'kind delete cluster --name idea-ci' EXIT
@@ -96,3 +96,14 @@ jobs:
             docker exec -i idea-ci-control-plane ctr -n k8s.io images import --platform linux/amd64 -
           infra/kubernetes/check.sh kind-idea-ci \
             --set app.imagePullPolicy=Never,ollama.enabled=false,monitoring.enabled=false
+          # Reuse the running disposable Kind cluster and the images exercised by Compose.
+          # Digest-only pulls may not create the local tags used by the drill.
+          while IFS= read -r image; do
+            if [[ "$image" == *@* ]]; then docker tag "$image" "${image%@*}"; fi
+          done < <(docker compose --env-file .env.example --profile monitoring config --images)
+          docker image save --platform linux/amd64 ollama/ollama:0.40.21 \
+            prom/prometheus:v3.13.6-distroless grafana/grafana:13.3.2 | \
+            docker exec -i idea-ci-control-plane ctr -n k8s.io images import --platform linux/amd64 -
+          helm lint infra/kubernetes/chart --strict --set delivery.postSync=true
+          infra/kubernetes/argocd/delivery/install.sh kind-idea-ci
+          timeout 700 infra/kubernetes/argocd/delivery/drill.sh kind-idea-ci
