@@ -523,6 +523,150 @@
           "expr": "idea_finder_mlops_window_errors"
         }
       ]
+    },
+    {
+      "id": 18,
+      "title": "Latest data quality batch",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 72,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "Input",
+          "expr": "idea_finder_data_quality_latest_input_records"
+        },
+        {
+          "refId": "B",
+          "legendFormat": "Accepted",
+          "expr": "idea_finder_data_quality_latest_accepted_records"
+        },
+        {
+          "refId": "C",
+          "legendFormat": "Quarantined",
+          "expr": "idea_finder_data_quality_latest_quarantined_records"
+        },
+        {
+          "refId": "D",
+          "legendFormat": "Redacted",
+          "expr": "idea_finder_data_quality_latest_redacted_records"
+        }
+      ]
+    },
+    {
+      "id": 19,
+      "title": "Latest data quarantine reasons",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 72,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "Duplicate",
+          "expr": "idea_finder_data_quality_latest_duplicate_rejects"
+        },
+        {
+          "refId": "B",
+          "legendFormat": "Identity conflict",
+          "expr": "idea_finder_data_quality_latest_identity_conflict_rejects"
+        },
+        {
+          "refId": "C",
+          "legendFormat": "Insufficient",
+          "expr": "idea_finder_data_quality_latest_insufficient_rejects"
+        },
+        {
+          "refId": "D",
+          "legendFormat": "Ambiguous",
+          "expr": "idea_finder_data_quality_latest_ambiguous_rejects"
+        },
+        {
+          "refId": "E",
+          "legendFormat": "Incomplete",
+          "expr": "idea_finder_data_quality_latest_incomplete_rejects"
+        },
+        {
+          "refId": "F",
+          "legendFormat": "Missing field",
+          "expr": "idea_finder_data_quality_latest_missing_field_rejects"
+        },
+        {
+          "refId": "G",
+          "legendFormat": "Schema",
+          "expr": "idea_finder_data_quality_latest_schema_rejects"
+        },
+        {
+          "refId": "H",
+          "legendFormat": "Inconsistent",
+          "expr": "idea_finder_data_quality_latest_inconsistent_rejects"
+        },
+        {
+          "refId": "I",
+          "legendFormat": "Encoding",
+          "expr": "idea_finder_data_quality_latest_encoding_rejects"
+        }
+      ]
+    },
+    {
+      "id": 20,
+      "title": "Data quality import status",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 80,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "Batch format error",
+          "expr": "idea_finder_data_quality_latest_batch_error"
+        },
+        {
+          "refId": "B",
+          "legendFormat": "Quality metrics readable",
+          "expr": "idea_finder_data_quality_readable"
+        }
+      ]
     }
   ]
 }

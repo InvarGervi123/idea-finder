@@ -27,6 +27,10 @@ jobs:
       - name: Run test suite including deterministic model release and monitoring checks
         run: pytest -q
       - run: python infra/performance/benchmark.py http --concurrency 1 2 --gate
+      - name: Gate the bundled import on data quality
+        run: |
+          python -m idea_finder.data_quality src/idea_finder/scrapers/sample.json \
+            --root "$RUNNER_TEMP/idea-quality" --db "$RUNNER_TEMP/idea-quality.sqlite3" --gate
       - run: idea-finder ingest --provider demo
       - run: idea-finder export
 

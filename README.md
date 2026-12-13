@@ -216,3 +216,53 @@ Kubernetes, with the tested limits and cost assumptions.
 The [MLOps runbook](infra/mlops/README.md) covers local evaluation, reviewed labels,
 model promotion and rollback, and Prometheus and Grafana monitoring. See the
 [local validation report](reports/mlops-pipeline.md) for measured Gemma results.
+
+## Validate and archive source data
+
+Import a local, UTF-8 JSON array in the [Post format](src/idea_finder/scrapers/sample.json).
+This entry point runs separately from model inference and uses the existing app
+database. The bundled example exercises the strict CI gate.
+
+```sh
+python -m idea_finder.data_quality src/idea_finder/scrapers/sample.json \
+  --root data --db data/ideas.sqlite3 --gate --report reports/data-quality-local.json
+```
+
+Each import prints an aggregate report. An optional report path must be new.
+Select the existing application database with `--db` or `IDEA_FINDER_DB`.
+Choose a local `--root` outside Git when using another workspace or a mounted
+deployment volume. Inputs must fit within 16 MiB per batch.
+
+- `data/raw/<raw_sha256>.json` preserves the exact source bytes, including malformed
+  inputs within the size limit. Restrict access to this directory and its backups.
+- `data/processed/<batch_id>.json` contains the normalized, redacted rows. IDs and
+  source names are replaced with hashes, original URLs are omitted, and timestamps
+  are converted to UTC. Optional counts remain null when absent.
+- `data/quarantine/<batch_id>.json` records reasons and one-based positions in the
+  raw JSON array. A null position identifies an unreadable or malformed batch.
+  Inspect the corresponding raw artifact to resolve a rejection, then import a new
+  source file. Retain the prior batch as evidence.
+- `validated_posts` holds the accepted payloads by batch and source row.
+  `data_quality_batches` stores the transform version and artifact fingerprints
+  alongside the aggregate report. Replaying identical bytes under the same
+  transform leaves SQLite and the artifacts unchanged. Update the transform version
+  when changes affect output. Back up the local artifacts separately from SQLite.
+
+The importer keeps the first valid row per source ID or canonical URL within each
+batch. Exact repetitions and conflicting rows are quarantined separately. Different
+snapshots can contain the same real-world report. Placeholder, short, vague and
+truncated texts are evaluated by deterministic rules. Ambiguous or missing
+details are never filled in. Detected email addresses, handles, phone-like
+sequences, URLs, supported street-address patterns and explicitly labeled names
+are masked. Free-text redaction is best-effort and still needs access controls
+and human scrutiny before broader use.
+
+With `--gate`, exit code 2 means the batch has a format error, any quarantined
+rows, or zero accepted rows. Valid rows still persist for inspection. Treat a
+passing gate as a precondition before using a batch downstream. The existing
+scrapers and inference paths continue to use their own entry points. The
+`idea_finder_data_quality_*` metrics and Idea Finder Grafana panels show the latest
+distinct import and its quarantine counts.
+
+See the [measured validation report](reports/data-quality.md). The held-out
+model labels remain AI references pending human review.

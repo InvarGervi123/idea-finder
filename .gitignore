@@ -9,3 +9,4 @@ __pycache__/
 /secrets/
 /infra/ansible/inventory.ini
 /infra/ansible/vault.yml
+/reports/data-quality-local.json

@@ -137,3 +137,9 @@
   tracks deterministic artifact hashes. The existing MLOps fixture is unchanged.
 - Targeted import, replay, quarantine, privacy, metrics and gate checks passed.
   The full suite passed with 34 tests, Ruff and mypy.
+- Added deterministic CI gating and Prometheus/Grafana quality metrics. The
+  sample passed 4/4, a mixed batch accepted 5/14 and quarantined 9/14, and an
+  invalid UTF-8 batch was archived and rejected. SQLite integrity and live
+  metrics checks passed. See the [data quality report](reports/data-quality.md).
+- The import currently accepts local JSON Post snapshots. Human review and
+  model evaluations on reviewed labels remain pending.
