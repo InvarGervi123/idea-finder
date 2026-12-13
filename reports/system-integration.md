@@ -32,7 +32,10 @@ provisioning files are checked for byte parity.
 
 External disaster recovery covers app SQLite and deployment configuration.
 The registry, model files and data artifacts require separate backups. The gap
-is documented in the recovery runbook and the corresponding ADR.
+is documented in the recovery runbook and the corresponding ADR. An independent
+online copy of the registry preserved the two live assessments and empty
+deployment history. Copies of the mixed batch's raw, processed and quarantine
+artifacts matched all three recorded SHA-256 digests.
 
 ## Current checks and observations
 
@@ -46,9 +49,9 @@ is documented in the recovery runbook and the corresponding ADR.
 | Kubernetes | Helm 3.21.1 and Kind Kubernetes 1.37.0. Strict lint and server-side validation passed. Full release with cached monitoring and Ollama images became healthy in 25 s. Prometheus saw four accepted rows. An unrelated pod could not reach the app and the app service account could not read secrets. A missing image failed in 26 s. Helm rollback took 7 s and pod replacement 4 s. The same claim, classification export and four quality rows survived |
 | External Compose recovery | Restored all three demo findings from the newest usable point after detecting a missing and a corrupt generation. One later synthetic marker was lost by design. RTO 18.685 s and recovery-point age 1.138 s |
 | External Kubernetes recovery | Reprovisioned Kind through Terraform and restored all three demo findings from the newest usable generation. One later synthetic marker was lost by design. RTO 75.059 s and recovery-point age 1.179 s |
-| Configuration and security | Compose configuration, Ansible syntax, shell syntax, app read-only root, unprivileged runtime, log query privacy and local network boundaries passed. Trivy found zero secrets in the tested commit. The CycloneDX inventory listed 116 components. Both vulnerability advisory downloads timed out, so the current image vulnerability verdict is unverified |
+| Configuration and security | Compose configuration, Ansible syntax, shell syntax, app read-only root, unprivileged runtime, log query privacy and local network boundaries passed. Trivy found zero secrets in the tested commit. The CycloneDX inventory listed 116 components. Both vulnerability advisory downloads timed out, so the locally rebuilt image has no local vulnerability verdict |
 | HTTP budget | 120 successful requests at each of concurrency 1 and 2, with zero errors and p95 of 15.96 ms and 33.19 ms respectively |
-| CI/CD | Local tests, fixture gate, HTTP budget, platform smoke, fault and configuration checks ran using the workflow's entry points. Hosted CI, deployment automation and live Argo CD reconciliation are outside this local verification |
+| CI/CD | Local tests, fixture gate, HTTP budget, platform smoke, fault and configuration checks ran using the workflow's entry points. See hosted CI below. A live deployment through Ansible or Argo CD was outside this verification |
 
 Fresh-target external drills used synthetic marker writes, local storage and
 cached images. These timings do not establish production RTO or RPO. The Helm
@@ -76,3 +79,11 @@ production ingress, storage failover or capacity were measured in these drills.
 The architecture diagram was checked against the implemented data paths.
 A separate renderer check was unavailable because the temporary npm installation
 failed with a connection reset.
+
+## Hosted CI
+
+[GitHub Actions run 49094567976](https://github.com/OpenTechIL/idea-finder/actions/runs/49094567976)
+passed all three jobs at `ddf4ad3`. Both Python versions passed the tests, HTTP
+budget and data quality gate. The hosted infrastructure job passed its image
+vulnerability gate, Compose restore, fault drills and Kind rollout and rollback.
+That advisory result applies to the image built by the hosted job.

@@ -156,7 +156,9 @@
   Kind rollback took 7 s and retained the claim, classifications and quality rows.
 - Fresh-target recovery measured 18.685 s in Compose and 75.059 s in Kind.
   Secret scanning and a 116-component SBOM passed. Both vulnerability advisory
-  downloads timed out. Hosted CI and real managed inference remain unverified.
+  downloads timed out locally. Real managed inference remains unverified.
 - See the [architecture and ADRs](docs/architecture.md), [Hebrew guide](docs/architecture.he.md)
   and [verification report](reports/system-integration.md). No model was promoted
   outside isolated synthetic tests. Human review remains pending.
+- GitHub Actions run 49094567976 passed Python 3.11 and 3.13 and infrastructure
+  checks at `ddf4ad3), including the hosted image vulnerability gate.
