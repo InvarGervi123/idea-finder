@@ -171,3 +171,11 @@
   production ref. Local Git hooks guard the ref and publish changes automatically.
 - Promotion policy and rendered-hook checks passed. The native Git fixture and
   PostSync reconciled both environments in the existing Kind cluster.
+- In Kind, automatic staging and production PostSync passed. Drift repaired in
+  5 s. A failed staging hook blocked both the promotion command and direct
+  production push. Git rollback through both environments took 35 s. Both
+  SQLite exports and claim identities were verified after recovery. The
+  subsequent Git-managed app image-reference update took 18 s per environment.
+- See the [GitOps runbook](infra/kubernetes/argocd/delivery/README.md) and
+  [measured reconciliation report](reports/gitops-automation.md). The two local
+  environments were retained on kind-chaoslab. Human model-label review is pending.

@@ -1,0 +1,15 @@
+# Local delivery profile. This file is read from the candidate Git revision.
+app:
+  image: idea-finder:local
+  imagePullPolicy: Never
+ollama:
+  image: ollama/ollama:0.40.21
+  imagePullPolicy: Never
+prometheus:
+  image: prom/prometheus:v3.13.6-distroless
+  imagePullPolicy: Never
+grafana:
+  image: grafana/grafana:13.3.2
+  imagePullPolicy: Never
+delivery:
+  postSync: true

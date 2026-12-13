@@ -104,6 +104,6 @@ jobs:
           docker image save --platform linux/amd64 ollama/ollama:0.40.21 \
             prom/prometheus:v3.13.6-distroless grafana/grafana:13.3.2 | \
             docker exec -i idea-ci-control-plane ctr -n k8s.io images import --platform linux/amd64 -
-          helm lint infra/kubernetes/chart --strict --set delivery.postSync=true
+          helm lint infra/kubernetes/chart --strict -f infra/kubernetes/chart/values-delivery.yaml
           infra/kubernetes/argocd/delivery/install.sh kind-idea-ci
           timeout 700 infra/kubernetes/argocd/delivery/drill.sh kind-idea-ci

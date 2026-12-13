@@ -2,7 +2,6 @@
 
 import argparse
 import json
-import os
 
 
 def main() -> None:
@@ -20,21 +19,7 @@ def main() -> None:
                 "repoURL": "git://idea-gitops-repo.argocd.svc.cluster.local/release.git",
                 "targetRevision": args.environment,
                 "path": "infra/kubernetes/chart",
-                "helm": {
-                    "valuesObject": {
-                        "app": {
-                            "image": os.getenv("GITOPS_APP_IMAGE", "idea-finder:local"),
-                            "imagePullPolicy": "Never",
-                        },
-                        "ollama": {"image": "ollama/ollama:0.40.21", "imagePullPolicy": "Never"},
-                        "prometheus": {
-                            "image": "prom/prometheus:v3.13.6-distroless",
-                            "imagePullPolicy": "Never",
-                        },
-                        "grafana": {"image": "grafana/grafana:13.3.2", "imagePullPolicy": "Never"},
-                        "delivery": {"postSync": True},
-                    }
-                },
+                "helm": {"valueFiles": ["values-delivery.yaml"]},
             },
             "destination": {"server": "https://kubernetes.default.svc", "namespace": name},
             "syncPolicy": {

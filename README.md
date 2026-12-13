@@ -296,3 +296,10 @@ managed path is verified with synthetic model responses.
 [Architecture and component tradeoffs](docs/architecture.md) ·
 [Architecture decisions](docs/adr/) · [מדריך למפתח התשתית](docs/architecture.he.md) ·
 [Integration results](reports/system-integration.md)
+
+## Local GitOps delivery
+
+Use the [Argo CD delivery runbook](infra/kubernetes/argocd/delivery/README.md)
+to exercise staging validation, gated Git promotion, self-healing, and rollback
+in the existing Kind cluster. See the [reconciliation report](reports/gitops-automation.md)
+for measured results and local-environment limits.

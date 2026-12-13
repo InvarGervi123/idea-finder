@@ -65,6 +65,7 @@ for ns in idea-staging idea-production; do
   python -c 'import secrets; print(secrets.token_urlsafe(32), end="")' > "$scratch/$ns-password"
   "${kube[@]}" -n "$ns" create secret generic idea-finder-grafana-admin \
     --from-file="admin-password=$scratch/$ns-password"
+  rm -f -- "$scratch/$ns-password"
 done
 
 wait_status() {
