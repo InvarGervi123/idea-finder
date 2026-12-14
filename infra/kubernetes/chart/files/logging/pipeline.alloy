@@ -1,0 +1,88 @@
+// Export only fixed strings and tightly validated values. Never forward the input body.
+loki.process "safe_logs" {
+  forward_to = [loki.write.central.receiver]
+
+  stage.match {
+    selector = "{service_name=\"app\"}"
+
+    stage.json {
+      expressions = {
+        event    = "message",
+        method   = "method",
+        route    = "route",
+        status   = "status",
+        duration = "duration_ms",
+        trace    = "trace_id",
+      }
+    }
+
+    stage.regex {
+      source     = "event"
+      expression = "^(?P<safe_event>http_request|request_failed)$"
+    }
+    stage.regex {
+      source     = "method"
+      expression = "^(?P<safe_method>GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS)$"
+    }
+    stage.regex {
+      source     = "route"
+      expression = "^(?P<safe_route>/|unmatched)$"
+    }
+    stage.regex {
+      source     = "status"
+      expression = "^(?P<safe_status>[1-5][0-9]{2})$"
+    }
+    stage.regex {
+      source     = "duration"
+      expression = "^(?P<safe_duration>(0|[1-9][0-9]{0,8})([.][0-9]{1,2})?)$"
+    }
+    stage.regex {
+      source     = "trace"
+      expression = "^(?P<safe_trace>[0-9a-f]{32})$"
+    }
+  }
+
+  stage.json {
+    expressions = {
+      json_level = "level",
+    }
+  }
+  stage.regex {
+    source     = "json_level"
+    expression = "^(?P<safe_level>(?i:debug|info|warn|warning|error|critical|fatal))$"
+  }
+  stage.regex {
+    expression = `^[0-9T:.+Z -]{19,40} (?:[A-Z]{2,5} )?\[[0-9]+\] (?P<pg_level>DEBUG[1-5]?|LOG|INFO|NOTICE|WARNING|ERROR|FATAL|PANIC):`
+  }
+
+  stage.template {
+    source   = "safe_line"
+    template = `{"event":"{{if .safe_event}}{{.safe_event}}{{else}}service_log{{end}}","level":"{{if .safe_level}}{{ToLower .safe_level}}{{else if .pg_level}}{{ToLower .pg_level}}{{else}}unknown{{end}}"{{if eq .safe_event "http_request"}}{{with .safe_method}},"method":"{{.}}"{{end}}{{with .safe_route}},"route":"{{.}}"{{end}}{{with .safe_status}},"status":{{.}}{{end}}{{with .safe_duration}},"duration_ms":{{.}}{{end}}{{end}}{{if .safe_event}}{{with .safe_trace}},"trace_id":"{{.}}"{{end}}{{end}}}`
+  }
+  // Set a safe default before substitution so projection failures cannot emit raw input.
+  stage.template {
+    source   = "fallback"
+    template = `{"event":"service_log","level":"unknown"}`
+  }
+  stage.output {
+    source = "fallback"
+  }
+  stage.output {
+    source = "safe_line"
+  }
+  stage.label_keep {
+    values = ["service_name"]
+  }
+}
+
+loki.write "central" {
+  endpoint {
+    url            = sys.env("IDEA_LOKI_PUSH_URL")
+    batch_size     = "128KiB"
+    batch_wait     = "1s"
+    remote_timeout = "3s"
+    min_backoff_period = "250ms"
+    max_backoff_period = "2s"
+    max_backoff_retries = 4
+  }
+}

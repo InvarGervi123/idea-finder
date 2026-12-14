@@ -1,0 +1,73 @@
+{
+  "uid": "idea-finder-logs",
+  "title": "Idea Finder Logs",
+  "schemaVersion": 39,
+  "tags": [
+    "idea-finder",
+    "logs"
+  ],
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "links": [
+    {
+      "type": "link",
+      "title": "Idea Finder metrics",
+      "url": "/d/idea-finder"
+    }
+  ],
+  "panels": [
+    {
+      "id": 1,
+      "title": "Application requests",
+      "type": "logs",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 12
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "{service_name=\"app\"} | json | event=~\"http_request|request_failed\""
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "enableLogDetails": true
+      }
+    },
+    {
+      "id": 2,
+      "title": "Infrastructure events",
+      "type": "logs",
+      "gridPos": {
+        "x": 0,
+        "y": 12,
+        "w": 24,
+        "h": 12
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "{service_name=~\".+\",service_name!=\"app\"}"
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "showLabels": true,
+        "enableLogDetails": true
+      }
+    }
+  ]
+}

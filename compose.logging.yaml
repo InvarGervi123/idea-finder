@@ -1,0 +1,112 @@
+# Layer on compose.yaml and compose.tracing.yaml with --profile monitoring.
+x-log-driver: &log-driver
+  driver: syslog
+  options: &log-options
+    syslog-address: udp://127.0.0.1:${IDEA_SYSLOG_PORT:-1514}
+    syslog-format: rfc5424
+    mode: non-blocking
+    max-buffer-size: "1m"
+    cache-max-size: "10m"
+    cache-max-file: "3"
+
+x-logging-runtime: &logging-runtime
+  read_only: true
+  user: "10001:10001"
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  cpus: 0.5
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+services:
+  app:
+    logging:
+      <<: *log-driver
+      options: {<<: *log-options, tag: app}
+  ollama:
+    logging:
+      <<: *log-driver
+      options: {<<: *log-options, tag: ollama}
+  prometheus:
+    logging:
+      <<: *log-driver
+      options: {<<: *log-options, tag: prometheus}
+  grafana:
+    logging:
+      <<: *log-driver
+      options: {<<: *log-options, tag: grafana}
+    volumes: !override
+      - ./infra/grafana/provisioning/datasources/prometheus.yml:/etc/grafana/provisioning/datasources/prometheus.yml:ro
+      - ./infra/grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro
+      - ./infra/grafana/dashboards/idea-finder.json:/etc/grafana/dashboards/idea-finder.json:ro
+      - grafana:/var/lib/grafana
+      - ./infra/kubernetes/chart/files/logging/datasources.yml:/etc/grafana/provisioning/datasources/logging.yml:ro
+      - ./infra/kubernetes/chart/files/logging/logs.json:/etc/grafana/dashboards/logs.json:ro
+    networks: [default, log-query, trace-query]
+  idea-otel-collector:
+    logging:
+      <<: *log-driver
+      options: {<<: *log-options, tag: otel-collector}
+  idea-jaeger:
+    logging:
+      <<: *log-driver
+      options: {<<: *log-options, tag: jaeger}
+  idea-loki:
+    <<: *logging-runtime
+    image: grafana/loki:3.6.7@sha256:3c8fd3570dd9219951a60d3f919c7f31923d10baee578b77bc26c4a0b32d092d
+    mem_limit: 640m
+    environment:
+      GOMEMLIMIT: 320MiB
+    command: [-config.file=/etc/loki/loki.yaml]
+    volumes:
+      - ./infra/kubernetes/chart/files/logging/loki.yaml:/etc/loki/loki.yaml:ro
+    tmpfs:
+      - /var/lib/loki:rw,noexec,nosuid,nodev,size=256m,uid=10001,gid=10001,mode=0700
+    networks: [log-query, log-ingest]
+  idea-alloy:
+    <<: *logging-runtime
+    image: grafana/alloy:v1.14.2@sha256:eadfe35ea52b26cbec4d4d780fbcc31edb31108c1c9e537ca59557a5a102c712
+    mem_limit: 192m
+    environment:
+      GOMEMLIMIT: 128MiB
+      IDEA_LOKI_PUSH_URL: http://idea-loki:3100/loki/api/v1/push
+    command: [run, --disable-reporting, --server.http.listen-addr=127.0.0.1:12345, --storage.path=/var/lib/alloy, /etc/idea-alloy]
+    volumes:
+      - ./infra/kubernetes/chart/files/logging/pipeline.alloy:/etc/idea-alloy/pipeline.alloy:ro
+      - ./infra/kubernetes/chart/files/logging/compose.alloy:/etc/idea-alloy/source.alloy:ro
+    tmpfs:
+      - /var/lib/alloy:rw,noexec,nosuid,nodev,size=16m,uid=10001,gid=10001,mode=0700
+    healthcheck:
+      # Alloy's Debian image supplies Bash. Probe both services because Loki's
+      # minimal image has no HTTP client.
+      test:
+        - CMD
+        - /usr/bin/bash
+        - -ec
+        - |
+          probe() {
+            exec 3<>"/dev/tcp/$$1/$$2"
+            printf 'GET %s HTTP/1.0\r\nHost: %s\r\n\r\n' "$$3" "$$1" >&3
+            read -r status <&3
+            exec 3>&-
+            [[ "$$status" == HTTP/*" 200 "* ]]
+          }
+          probe 127.0.0.1 12345 /-/ready
+          probe idea-loki 3100 /ready
+      start_period: 20s
+      interval: 5s
+      timeout: 3s
+      retries: 6
+    ports: ["127.0.0.1:${IDEA_SYSLOG_PORT:-1514}:1514/udp"]
+    networks: [log-ingest, log-receive]
+
+networks:
+  log-query:
+    internal: true
+  log-ingest:
+    internal: true
+  log-receive:

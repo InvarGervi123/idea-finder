@@ -1,0 +1,19 @@
+apiVersion: 1
+datasources:
+  - name: Loki
+    uid: loki
+    type: loki
+    access: proxy
+    url: http://idea-loki:3100
+    jsonData:
+      derivedFields:
+        - name: Trace
+          matcherRegex: '"trace_id":"([0-9a-f]{32})"'
+          datasourceUid: jaeger
+          url: '$${__value.raw}'
+          urlDisplayLabel: View trace
+  - name: Jaeger
+    uid: jaeger
+    type: jaeger
+    access: proxy
+    url: http://idea-jaeger:16686

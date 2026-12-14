@@ -1,0 +1,68 @@
+discovery.kubernetes "local" {
+  role = "pod"
+  namespaces {
+    names = [sys.env("POD_NAMESPACE")]
+  }
+  selectors {
+    role  = "pod"
+    label = sys.env("IDEA_LOG_SELECTOR")
+  }
+}
+
+discovery.relabel "local" {
+  targets = discovery.kubernetes.local.targets
+  rule {
+    source_labels = ["__meta_kubernetes_pod_label_app_kubernetes_io_instance", "__meta_kubernetes_pod_label_app_kubernetes_io_name"]
+    regex         = sys.env("IDEA_LOG_RELEASE") + ";idea-finder|;idea-(otel-collector|jaeger)"
+    action        = "keep"
+  }
+  rule {
+    source_labels = ["__meta_kubernetes_pod_container_name"]
+    regex         = "app|ollama|prometheus|grafana|postgres|broker|worker|stream|collector|jaeger"
+    action        = "keep"
+  }
+  rule {
+    source_labels = ["__meta_kubernetes_pod_container_name"]
+    target_label  = "service_name"
+  }
+  rule {
+    source_labels = ["service_name"]
+    regex         = "collector"
+    replacement   = "otel-collector"
+    target_label  = "service_name"
+  }
+  rule {
+    source_labels = ["service_name"]
+    regex         = "postgres"
+    replacement   = "postgresql"
+    target_label  = "service_name"
+  }
+  rule {
+    source_labels = ["service_name"]
+    regex         = "broker"
+    replacement   = "kafka"
+    target_label  = "service_name"
+  }
+  rule {
+    source_labels = ["service_name"]
+    regex         = "worker"
+    replacement   = "kafka-worker"
+    target_label  = "service_name"
+  }
+  rule {
+    source_labels = ["service_name", "__meta_kubernetes_pod_label_app_kubernetes_io_component"]
+    regex         = "stream;kafka-producer"
+    replacement   = "kafka-producer"
+    target_label  = "service_name"
+  }
+  rule {
+    source_labels = ["service_name"]
+    regex         = "stream"
+    action        = "drop"
+  }
+}
+
+loki.source.kubernetes "local" {
+  targets    = discovery.relabel.local.output
+  forward_to = [loki.process.safe_logs.receiver]
+}

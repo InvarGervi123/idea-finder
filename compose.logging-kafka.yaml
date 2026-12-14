@@ -1,0 +1,23 @@
+# Optional after compose.kafka.yaml and compose.logging.yaml.
+x-kafka-logging: &kafka-logging
+  driver: syslog
+  options: &kafka-log-options
+    syslog-address: udp://127.0.0.1:${IDEA_SYSLOG_PORT:-1514}
+    syslog-format: rfc5424
+    mode: non-blocking
+    max-buffer-size: "1m"
+    cache-max-size: "10m"
+    cache-max-file: "3"
+services:
+  kafka:
+    logging:
+      <<: *kafka-logging
+      options: {<<: *kafka-log-options, tag: kafka}
+  kafka-worker:
+    logging:
+      <<: *kafka-logging
+      options: {<<: *kafka-log-options, tag: kafka-worker}
+  kafka-producer:
+    logging:
+      <<: *kafka-logging
+      options: {<<: *kafka-log-options, tag: kafka-producer}

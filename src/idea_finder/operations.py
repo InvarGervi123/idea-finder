@@ -10,6 +10,7 @@ from time import monotonic
 from urllib.request import urlopen
 
 from flask import Flask, Response, g, request
+from opentelemetry import trace
 from prometheus_client import (
     CONTENT_TYPE_LATEST,
     CollectorRegistry,
@@ -88,6 +89,7 @@ class PostgresCollector(Collector):
 
 class JsonFormatter(logging.Formatter):
     def format(self, record: logging.LogRecord) -> str:
+        context = trace.get_current_span().get_span_context()
         return json.dumps(
             {
                 "timestamp": datetime.fromtimestamp(record.created, UTC).isoformat(),
@@ -95,6 +97,11 @@ class JsonFormatter(logging.Formatter):
                 "logger": record.name,
                 "message": record.getMessage(),
                 **getattr(record, "fields", {}),
+                **(
+                    {"trace_id": format(context.trace_id, "032x")}
+                    if context.is_valid and context.trace_flags.sampled
+                    else {}
+                ),
             }
         )
 

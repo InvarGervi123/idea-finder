@@ -1,0 +1,141 @@
+{{- if .Values.logging.enabled }}
+{{- $root := . }}
+{{- $loki := .Files.Get "files/logging/loki.yaml" }}
+{{- $alloy := printf "%s\n%s" (.Files.Get "files/logging/kubernetes.alloy") (.Files.Get "files/logging/pipeline.alloy") }}
+{{- range $name, $spec := dict
+    "loki" (dict "config" $loki "file" "loki.yaml" "image" "grafana/loki:3.6.7@sha256:3c8fd3570dd9219951a60d3f919c7f31923d10baee578b77bc26c4a0b32d092d" "port" 3100 "ready" "/ready" "live" "/metrics" "memory" "640Mi" "gomem" "320MiB" "storage" "256Mi")
+    "alloy" (dict "config" $alloy "file" "config.alloy" "image" "grafana/alloy:v1.14.2@sha256:eadfe35ea52b26cbec4d4d780fbcc31edb31108c1c9e537ca59557a5a102c712" "port" 12345 "ready" "/-/ready" "live" "/-/healthy" "memory" "192Mi" "gomem" "128MiB" "storage" "16Mi") }}
+{{- $fullname := printf "%s-%s" $root.Release.Name $name }}
+{{- $selector := include "idea.selector" (dict "root" $root "component" $name) }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $fullname }}
+data:
+  {{ $spec.file }}: |
+    {{- $spec.config | nindent 4 }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $fullname }}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels:
+      {{- $selector | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- $selector | nindent 8 }}
+      annotations:
+        checksum/config: {{ $spec.config | sha256sum }}
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: {{ eq $name "alloy" }}
+      {{- if eq $name "alloy" }}
+      serviceAccountName: {{ $fullname }}
+      {{- end }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: {{ $name }}
+          image: {{ $spec.image }}
+          args:
+            {{- if eq $name "loki" }}
+            - -config.file=/etc/idea-logging/loki.yaml
+            {{- else }}
+            - run
+            - --disable-reporting
+            - --server.http.listen-addr=0.0.0.0:12345
+            - --storage.path=/var/lib/alloy
+            - /etc/idea-logging/config.alloy
+            {{- end }}
+          env:
+            - {name: GOMEMLIMIT, value: {{ $spec.gomem }}}
+            {{- if eq $name "alloy" }}
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef: {fieldPath: metadata.namespace}
+            - {name: IDEA_LOG_RELEASE, value: {{ $root.Release.Name | quote }}}
+            - {name: IDEA_LOG_SELECTOR, value: "app.kubernetes.io/name in (idea-finder,idea-jaeger,idea-otel-collector)"}
+            - {name: IDEA_LOKI_PUSH_URL, value: "http://{{ $root.Release.Name }}-loki:3100/loki/api/v1/push"}
+            {{- end }}
+          ports:
+            - {name: http, containerPort: {{ $spec.port }}}
+          startupProbe:
+            httpGet: {path: {{ $spec.ready }}, port: http}
+            periodSeconds: 5
+            failureThreshold: 20
+          readinessProbe:
+            httpGet: {path: {{ $spec.ready }}, port: http}
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: {path: {{ $spec.live }}, port: http}
+            periodSeconds: 15
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {cpu: 500m, memory: {{ $spec.memory }}}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - {name: config, mountPath: /etc/idea-logging, readOnly: true}
+            - {name: data, mountPath: "/var/lib/{{ $name }}"}
+      volumes:
+        - name: config
+          configMap:
+            name: {{ $fullname }}
+        - name: data
+          emptyDir:
+            medium: Memory
+            sizeLimit: {{ $spec.storage }}
+{{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}-loki
+spec:
+  selector:
+    {{- include "idea.selector" (dict "root" . "component" "loki") | nindent 4 }}
+  ports:
+    - {name: http, port: 3100}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ .Release.Name }}-alloy
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ .Release.Name }}-alloy
+rules:
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [get, list, watch]
+  - apiGroups: [""]
+    resources: [pods/log]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ .Release.Name }}-alloy
+subjects:
+  - kind: ServiceAccount
+    name: {{ .Release.Name }}-alloy
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ .Release.Name }}-alloy
+{{- end }}

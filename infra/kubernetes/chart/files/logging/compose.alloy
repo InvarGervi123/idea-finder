@@ -1,0 +1,23 @@
+loki.relabel "syslog" {
+  forward_to = []
+
+  rule {
+    source_labels = ["__syslog_message_app_name"]
+    regex         = "app|ollama|prometheus|grafana|postgresql|kafka|kafka-worker|kafka-producer|otel-collector|jaeger"
+    action        = "keep"
+  }
+  rule {
+    source_labels = ["__syslog_message_app_name"]
+    target_label  = "service_name"
+  }
+}
+
+loki.source.syslog "compose" {
+  listener {
+    address       = "0.0.0.0:1514"
+    protocol      = "udp"
+    syslog_format = "rfc5424"
+  }
+  relabel_rules = loki.relabel.syslog.rules
+  forward_to    = [loki.process.safe_logs.receiver]
+}

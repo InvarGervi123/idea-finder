@@ -1,0 +1,13 @@
+# Optional after compose.postgresql.yaml and compose.logging.yaml.
+services:
+  postgres:
+    logging:
+      driver: syslog
+      options:
+        syslog-address: udp://127.0.0.1:${IDEA_SYSLOG_PORT:-1514}
+        syslog-format: rfc5424
+        mode: non-blocking
+        max-buffer-size: "1m"
+        cache-max-size: "10m"
+        cache-max-file: "3"
+        tag: postgresql

@@ -116,6 +116,8 @@ jobs:
           timeout 180 infra/postgresql/check-compose.sh
       - name: Test Kafka groups, replay, crash, dead letters and broker recovery
         run: timeout 260 infra/kafka/check-compose.sh
+      - name: Verify centralized logging, Grafana links and logging outage recovery
+        run: timeout 220 infra/logging/smoke.sh
       - name: Verify Jaeger traces and Collector outage recovery
         run: timeout 150 infra/tracing/smoke.sh
       - name: Verify isolated fault recovery

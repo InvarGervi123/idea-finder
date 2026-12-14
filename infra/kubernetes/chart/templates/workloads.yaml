@@ -167,6 +167,10 @@ spec:
             name: {{ $root.Release.Name }}-monitoring
             items:
               - {key: datasource.yml, path: datasources/prometheus.yml}
+              {{- if $root.Values.logging.enabled }}
+              - {key: logging.yml, path: datasources/logging.yml}
+              - {key: logs.json, path: files/logs.json}
+              {{- end }}
               - {key: providers.yml, path: dashboards/providers.yml}
               - {key: idea-finder.json, path: files/idea-finder.json}
         - name: credentials

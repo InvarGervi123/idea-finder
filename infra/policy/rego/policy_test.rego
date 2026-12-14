@@ -5,6 +5,8 @@ import rego.v1
 test_approved_images if {
 	every image in [
 		"idea-finder:local",
+		"grafana/loki:3.6.7@sha256:3c8fd3570dd9219951a60d3f919c7f31923d10baee578b77bc26c4a0b32d092d",
+		"grafana/alloy:v1.14.2@sha256:eadfe35ea52b26cbec4d4d780fbcc31edb31108c1c9e537ca59557a5a102c712",
 		"docker.io/ollama/ollama:0.40.21",
 		"docker.io/library/postgres:17.9-bookworm",
 		"ghcr.io/opentechil/idea-finder:1.0.0@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
@@ -19,6 +21,8 @@ test_unapproved_images if {
 		"docker.io.example.com/ollama/ollama:0.40.21",
 		"ollama/ollama:latest",
 		"grafana/grafana",
+		"grafana/loki:3.6.7",
+		"grafana/alloy:latest",
 		"ghcr.io/opentechil/idea-finder:1.0.0",
 		"quay.io/argoproj/argocd-other:v3.2.0",
 	] {

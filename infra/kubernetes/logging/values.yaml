@@ -1,0 +1,4 @@
+logging:
+  enabled: true
+tracing:
+  enabled: true

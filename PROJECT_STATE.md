@@ -311,3 +311,22 @@
 - See the [Vault runbook](infra/vault/README.md) for provisioning, unseal,
   rotation and recovery. Production Raft recovery and live Argo CD sync
   remain untested. PostgreSQL bootstrap and archives use operator-managed files.
+
+## Centralized logging
+
+- `feature/centralized-logging` extends `feature/secrets-management` at `ee2eae0`.
+  The opt-in Loki and Alloy stack provides a Grafana logs dashboard with
+  Jaeger links for sampled requests. Alloy reconstructs entries from approved
+  fields and indexes only service names.
+- Loki has 24-hour retention and a 256 MiB volatile storage cap. The
+  [logging runbook](infra/logging/README.md) covers deployment, source scope,
+  query examples and log delivery during outages.
+- Live Compose checks passed for Docker application logs, infrastructure
+  syslog, Grafana Loki queries, Jaeger trace correlation, payload rejection and
+  recovery after stopping both logging services. The run mounted the current
+  source into a cached application image.
+- Helm lint, Kustomize, existing Kind server dry-run, Compose configuration,
+  Alloy configuration validation, Conftest, 12 targeted Python tests, Ruff,
+  mypy and actionlint passed. Full regression runs in GitHub Actions.
+- Live Argo CD sync, Kubernetes log collection, retention expiry and storage
+  saturation remain unverified.

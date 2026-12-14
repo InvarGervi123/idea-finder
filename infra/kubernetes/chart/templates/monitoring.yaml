@@ -28,6 +28,19 @@ data:
         access: proxy
         url: http://{{ .Release.Name }}-prometheus:9090
         isDefault: true
+  {{- if .Values.logging.enabled }}
+  logging.yml: |
+    {{- $logging := .Files.Get "files/logging/datasources.yml" | fromYaml }}
+    {{- $loki := first $logging.datasources }}
+    {{- $_ := set $loki "url" (printf "http://%s-loki:3100" .Release.Name) }}
+    {{- if not .Values.tracing.enabled }}
+    {{- $_ := unset $loki "jsonData" }}
+    {{- $_ := set $logging "datasources" (list $loki) }}
+    {{- end }}
+    {{- toYaml $logging | nindent 4 }}
+  logs.json: |
+    {{- .Files.Get "files/logging/logs.json" | nindent 4 }}
+  {{- end }}
   providers.yml: |
     apiVersion: 1
     providers:
