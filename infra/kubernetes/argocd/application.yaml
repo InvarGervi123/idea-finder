@@ -7,13 +7,17 @@ spec:
   project: idea-finder
   source:
     repoURL: https://github.com/OpenTechIL/idea-finder.git
-    targetRevision: feature/distributed-tracing
+    targetRevision: feature/postgresql-infrastructure
     path: infra/kubernetes/chart
     helm:
       valuesObject:
         app:
           # Replace with a registry digest before syncing.
           image: registry.example.com/idea-finder:replace-me
+        postgresql:
+          enabled: true
+        delivery:
+          postSync: true
         tracing:
           enabled: true
   destination:

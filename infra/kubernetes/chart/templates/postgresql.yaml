@@ -1,0 +1,215 @@
+{{- if .Values.postgresql.enabled }}
+{{- $pg := .Values.postgresql }}
+{{- $name := printf "%s-postgresql" .Release.Name }}
+{{- $db := include "idea.selector" (dict "root" . "component" "postgresql") }}
+{{- $backup := include "idea.selector" (dict "root" . "component" "postgresql-backup") }}
+{{- $secret := required "postgresql.existingSecret is required" $pg.existingSecret }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-scripts
+data:
+  {{- (.Files.Glob "files/postgresql/*.sh").AsConfig | nindent 2 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+spec:
+  clusterIP: None
+  selector:
+    {{- $db | nindent 4 }}
+  ports:
+    - {name: postgres, port: 5432}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ $name }}
+spec:
+  serviceName: {{ $name }}
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- $db | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- $db | nindent 8 }}
+    spec:
+      serviceAccountName: {{ .Release.Name }}
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        {{- include "idea.pgPodSecurity" . | nindent 8 }}
+      containers:
+        - name: postgres
+          image: {{ $pg.image | quote }}
+          args: [postgres, -c, max_connections=40, -c, shared_buffers=64MB]
+          securityContext:
+            {{- include "idea.pgContainerSecurity" . | nindent 12 }}
+          resources:
+            {{- toYaml $pg.resources | nindent 12 }}
+          env:
+            - {name: PGDATA, value: /var/lib/postgresql/data/pgdata}
+            - {name: POSTGRES_PASSWORD_FILE, value: /run/pg-admin/password}
+            - {name: IDEA_APP_PASSWORD_FILE, value: /run/pg-app/password}
+            - {name: POSTGRES_INITDB_ARGS, value: "--auth-host=scram-sha-256"}
+          ports:
+            - {name: postgres, containerPort: 5432}
+          startupProbe:
+            exec:
+              command: [pg_isready, -h, "127.0.0.1"]
+            periodSeconds: 2
+            failureThreshold: 45
+          readinessProbe:
+            exec:
+              command: [pg_isready, -h, "127.0.0.1"]
+            periodSeconds: 3
+          livenessProbe:
+            tcpSocket: {port: postgres}
+            periodSeconds: 10
+            failureThreshold: 6
+          volumeMounts:
+            - {name: data, mountPath: /var/lib/postgresql/data}
+            - {name: tmp, mountPath: /tmp}
+            - {name: socket, mountPath: /var/run/postgresql}
+            - {name: admin, mountPath: /run/pg-admin, readOnly: true}
+            - {name: app, mountPath: /run/pg-app, readOnly: true}
+            - {name: scripts, mountPath: /docker-entrypoint-initdb.d, readOnly: true}
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: {{ default $name $pg.storage.existingClaim }}
+        - name: tmp
+          emptyDir: {sizeLimit: 64Mi}
+        - name: socket
+          emptyDir: {sizeLimit: 8Mi}
+        - name: scripts
+          configMap:
+            name: {{ $name }}-scripts
+            items:
+              - {key: 10-idea-finder.sh, path: 10-idea-finder.sh}
+        - name: admin
+          secret:
+            secretName: {{ $secret }}
+            defaultMode: 0440
+            items:
+              - {key: admin-password, path: password}
+        {{- include "idea.pgAppSecret" $secret | nindent 8 }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- $db | nindent 6 }}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              idea-finder.io/postgresql-client: {{ .Release.Name }}
+      ports:
+        - {port: 5432, protocol: TCP}
+  egress: []
+{{- if $pg.backup.enabled }}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ $name }}-backup
+spec:
+  schedule: {{ $pg.backup.schedule | quote }}
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 3600
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 900
+      template:
+        metadata:
+          labels:
+            {{- $backup | nindent 12 }}
+            idea-finder.io/postgresql-client: {{ .Release.Name }}
+        spec:
+          serviceAccountName: {{ .Release.Name }}
+          automountServiceAccountToken: false
+          enableServiceLinks: false
+          restartPolicy: Never
+          securityContext:
+            {{- include "idea.pgPodSecurity" . | nindent 12 }}
+          containers:
+            - name: archive
+              image: {{ $pg.image | quote }}
+              command: [sh, /ops/archive.sh]
+              args: [backup]
+              securityContext:
+                {{- include "idea.pgContainerSecurity" . | nindent 16 }}
+              resources:
+                {{- toYaml $pg.backup.resources | nindent 16 }}
+              env:
+                - {name: PGHOST, value: {{ $name }}}
+                - {name: PGUSER, value: idea_app}
+                - {name: PGDATABASE, value: ideas}
+                - {name: PGSSLMODE, value: disable}
+                - {name: PG_PASSWORD_FILE, value: /run/pg-app/password}
+                - {name: BACKUP_RETENTION_DAYS, value: {{ $pg.backup.retentionDays | quote }}}
+              volumeMounts:
+                - {name: backups, mountPath: /backups}
+                - {name: app, mountPath: /run/pg-app, readOnly: true}
+                - {name: scripts, mountPath: /ops, readOnly: true}
+          volumes:
+            - name: backups
+              persistentVolumeClaim:
+                claimName: {{ default (printf "%s-backups" $name) $pg.backup.storage.existingClaim }}
+            - name: scripts
+              configMap:
+                name: {{ $name }}-scripts
+            {{- include "idea.pgAppSecret" $secret | nindent 12 }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}-backup
+spec:
+  podSelector:
+    matchLabels:
+      {{- $backup | nindent 6 }}
+  policyTypes: [Ingress, Egress]
+  ingress: []
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Values.network.dnsNamespace | quote }}
+          podSelector:
+            matchLabels:
+              {{- toYaml .Values.network.dnsPodLabels | nindent 14 }}
+      ports:
+        - {port: 53, protocol: UDP}
+        - {port: 53, protocol: TCP}
+    - to:
+        - podSelector:
+            matchLabels:
+              {{- $db | nindent 14 }}
+      ports:
+        - {port: 5432, protocol: TCP}
+---
+{{- $backupClaim := default (printf "%s-backups" $name) $pg.backup.storage.existingClaim }}
+{{- $prepare := include "idea.pgPrepareArchive" (dict "root" . "claim" $backupClaim) }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ printf "%.39s-archive-%s" $name ($prepare | sha256sum | trunc 10) }}
+spec:
+  {{- $prepare | nindent 2 }}
+{{- include "idea.pgClaim" (dict "name" (printf "%s-backups" $name) "storage" $pg.backup.storage) }}
+{{- end }}
+{{- include "idea.pgClaim" (dict "name" $name "storage" $pg.storage) }}
+{{- end }}

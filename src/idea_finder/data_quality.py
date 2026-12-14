@@ -6,6 +6,7 @@ import json
 import os
 import re
 import sqlite3
+import sys
 import tempfile
 import unicodedata
 from collections import Counter
@@ -17,6 +18,7 @@ from typing import Never, TypedDict
 from pydantic import ValidationError
 
 from idea_finder.models import Post
+from idea_finder.postgresql import POSTGRES_ERRORS
 from idea_finder.privacy import redact_contacts
 from idea_finder.storage import Store
 
@@ -257,12 +259,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
     try:
-        report = run(args.source, args.root, Store(args.db))
+        report = run(args.source, args.root, Store.configured(args.db))
         output = serialize(report)
         if args.report:
             with args.report.open("xb") as stream:
                 stream.write(output)
         print(output.decode(), end="")
+    except POSTGRES_ERRORS as error:
+        print(f"PostgreSQL operation failed ({type(error).__name__}).", file=sys.stderr)
+        return 1
     except (OSError, ValueError, sqlite3.Error) as error:
         parser.exit(1, f"Data quality import failed: {error}\n")
     return 2 if args.gate and not passes_gate(report) else 0

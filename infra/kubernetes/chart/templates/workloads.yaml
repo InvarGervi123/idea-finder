@@ -21,6 +21,9 @@ spec:
     metadata:
       labels:
         {{- include "idea.selector" $meta | nindent 8 }}
+        {{- if and (eq $name "app") $root.Values.postgresql.enabled }}
+        idea-finder.io/postgresql-client: {{ $root.Release.Name }}
+        {{- end }}
       {{- if or (eq $name "prometheus") (eq $name "grafana") (and (eq $name "app") $root.Values.delivery.revisionMarker) }}
       annotations:
         {{- if eq $name "app" }}
@@ -74,6 +77,12 @@ spec:
           {{- if eq $name "app" }}
           env:
             - {name: IDEA_FINDER_DB, value: /var/lib/idea-finder/ideas.sqlite3}
+            {{- if $root.Values.postgresql.enabled }}
+            - {name: IDEA_FINDER_DB_BACKEND, value: postgresql}
+            - {name: IDEA_FINDER_PG_DSN, value: "host={{ $root.Release.Name }}-postgresql dbname=ideas user=idea_app sslmode=disable"}
+            - {name: IDEA_FINDER_PG_PASSWORD_FILE, value: /run/pg-app/password}
+            - {name: IDEA_FINDER_PG_POOL_SIZE, value: {{ $root.Values.postgresql.poolSize | quote }}}
+            {{- end }}
             {{- if $root.Values.tracing.enabled }}
             - {name: OTEL_EXPORTER_OTLP_TRACES_ENDPOINT, value: "http://idea-otel-collector:4318/v1/traces"}
             - {name: IDEA_FINDER_TRACE_SAMPLE_RATIO, value: {{ $root.Values.tracing.sampleRatio | quote }}}
@@ -112,6 +121,9 @@ spec:
           volumeMounts:
             - {name: data, mountPath: {{ $component.path }}}
             - {name: tmp, mountPath: /tmp}
+            {{- if and (eq $name "app") $root.Values.postgresql.enabled }}
+            - {name: app, mountPath: /run/pg-app, readOnly: true}
+            {{- end }}
             {{- if eq $name "prometheus" }}
             - {name: monitoring, mountPath: /etc/idea-monitoring, readOnly: true}
             {{- else if eq $name "grafana" }}
@@ -127,6 +139,9 @@ spec:
         - name: tmp
           emptyDir:
             sizeLimit: 128Mi
+        {{- if and (eq $name "app") $root.Values.postgresql.enabled }}
+        {{- include "idea.pgAppSecret" $root.Values.postgresql.existingSecret | nindent 8 }}
+        {{- end }}
         {{- if eq $name "prometheus" }}
         - name: monitoring
           configMap:

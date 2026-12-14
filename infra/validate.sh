@@ -54,3 +54,9 @@ bash -n infra/disaster-recovery/drill.sh
 bash -n infra/resource-optimization/ollama-check.sh
 docker compose --env-file .env.example -f compose.yaml -f compose.minimal.yaml config --quiet
 bash -n infra/tracing/smoke.sh
+docker compose --env-file .env.example -f compose.yaml -f compose.postgresql.yaml \
+  -f compose.tracing.yaml --profile pg-ops config --quiet
+bash -n infra/postgresql/check-compose.sh
+bash -n infra/postgresql/check-kubernetes.sh
+sh -n infra/kubernetes/chart/files/postgresql/10-idea-finder.sh
+sh -n infra/kubernetes/chart/files/postgresql/archive.sh

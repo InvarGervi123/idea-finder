@@ -82,13 +82,13 @@ def span(
 
 
 @contextmanager
-def database_span(name: str) -> Iterator[None]:
-    # Metrics and health checks use SQLite too. Keep their untraced calls silent.
+def database_span(name: str, *, system: str = "sqlite") -> Iterator[None]:
+    # Metrics and health checks use the database too. Keep their untraced calls silent.
     if not trace.get_current_span().is_recording():
         yield
         return
     with span(name, kind=SpanKind.CLIENT) as current:
-        current.set_attribute("db.system.name", "sqlite")
+        current.set_attribute("db.system.name", system)
         yield
 
 

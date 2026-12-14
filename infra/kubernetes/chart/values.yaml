@@ -55,3 +55,21 @@ tracing:
   enabled: false
   sampleRatio: "0.05"
   trustTraceparent: false
+
+postgresql:
+  enabled: false
+  image: postgres:17.9-bookworm@sha256:47f917f7409eacd22fc5dfb1dee634e1b55cf0c01d1a7eb701be2227a03e0641
+  existingSecret: idea-finder-postgresql
+  poolSize: 4
+  storage: {size: 4Gi, storageClassName: null, existingClaim: ""}
+  resources:
+    requests: {cpu: 100m, memory: 192Mi}
+    limits: {cpu: "1", memory: 512Mi}
+  backup:
+    enabled: true
+    schedule: "17 2 * * *"
+    retentionDays: 7
+    storage: {size: 4Gi, storageClassName: null, existingClaim: ""}
+    resources:
+      requests: {cpu: 50m, memory: 64Mi}
+      limits: {cpu: 500m, memory: 256Mi}

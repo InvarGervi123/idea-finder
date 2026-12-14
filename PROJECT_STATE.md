@@ -191,3 +191,16 @@
   records trace IDs and assertions.
 - The [tracing runbook](infra/tracing/README.md) covers Compose, Helm, Kustomize,
   Argo CD integration, and ephemeral Jaeger storage.
+
+## PostgreSQL infrastructure
+
+- `feature/postgresql-infrastructure` extends the tracing branch at `a492208`.
+  SQLite stays the default. PostgreSQL adds a per-process pool, versioned schema
+  migrations, private deployment profiles and logical archive recovery.
+- Verified 40 existing tests, the real PostgreSQL Compose test and recovery drill,
+  static checks, a restricted Kind deployment, and Argo CD PostSync from a local
+  Git fixture. The Kubernetes backup Job and PostgreSQL pod replacement preserved
+  the claim and exported data.
+- See the [operations guide](infra/postgresql/README.md) and
+  [results](reports/postgresql-infrastructure.md). Deployment-specific TLS,
+  off-host archive storage and production recovery objectives remain open.

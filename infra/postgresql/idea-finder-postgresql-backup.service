@@ -1,0 +1,11 @@
+[Unit]
+Description=Back up Idea Finder PostgreSQL
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/idea-finder
+UMask=0077
+TimeoutStartSec=15min
+ExecStart=/usr/bin/docker compose -f compose.yaml -f compose.postgresql.yaml run --rm --no-deps -T postgres-archive backup

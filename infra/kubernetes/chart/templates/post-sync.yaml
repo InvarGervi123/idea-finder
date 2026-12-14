@@ -35,6 +35,7 @@ spec:
           env:
             - {name: RELEASE_NAME, value: {{ .Release.Name | quote }}}
             - {name: VERIFY_OLLAMA, value: {{ .Values.ollama.enabled | quote }}}
+            - {name: VERIFY_POSTGRESQL, value: {{ .Values.postgresql.enabled | quote }}}
             - {name: VERIFY_MONITORING, value: {{ .Values.monitoring.enabled | quote }}}
           resources:
             requests: {cpu: 50m, memory: 48Mi}

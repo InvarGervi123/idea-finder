@@ -18,6 +18,7 @@ from idea_finder.config import secret
 from idea_finder.dashboard import create_app
 from idea_finder.data_quality import passes_gate
 from idea_finder.pipeline import ingest, ingest_posts
+from idea_finder.postgresql import POSTGRES_ERRORS
 from idea_finder.scrapers import Source
 from idea_finder.scrapers.http import PublicHTTP
 from idea_finder.scrapers.nyc311 import NYC311Source
@@ -49,6 +50,7 @@ def main() -> int:
     )
     scan.add_argument("--managed", action="store_true", help="Use a promoted Ollama revision")
     scan.add_argument("--limit", type=int, choices=range(1, 101), default=25, metavar="1–100")
+    commands.add_parser("migrate", help="Apply pending database schema migrations")
     export = commands.add_parser("export", help="Write relevant rows as JSON to stdout")
     export.add_argument("--evidence", action="store_true", help="Export aggregate evidence")
     for command in ("collect", "scheduler"):
@@ -77,6 +79,8 @@ def main() -> int:
         )
     except httpx.HTTPError as exc:
         print(f"Public source request failed ({type(exc).__name__}).", file=sys.stderr)
+    except POSTGRES_ERRORS as exc:
+        print(f"PostgreSQL operation failed ({type(exc).__name__}).", file=sys.stderr)
     except (OSError, sqlite3.Error, ValueError) as exc:
         print(str(exc), file=sys.stderr)
     return 1
@@ -93,7 +97,7 @@ def run(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
         if args.batch and (not args.managed or args.source != "sample"):
             parser.error("--batch requires managed Ollama with the general prompt profile")
 
-        store = Store(args.db)
+        store = Store.configured(args.db)
         if args.batch and not passes_gate(json.loads(store.quality_batch_report(args.batch))):
             raise ValueError("Validated batch did not pass the data quality gate.")
         analyzer: Analyzer
@@ -141,7 +145,9 @@ def run(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
             print(json.dumps(ingest(source, analyzer, store, args.limit)))
         return 0
 
-    store = Store(args.db)
+    store = Store.configured(args.db)
+    if args.command == "migrate":
+        return 0
     if args.command in {"collect", "scheduler"}:
         names = list(dict.fromkeys(name.strip() for name in args.sources.split(",")))
         if any(name not in SOURCES for name in names):

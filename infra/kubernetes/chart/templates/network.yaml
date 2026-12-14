@@ -59,6 +59,14 @@ spec:
         - port: {{ (index (include "idea.components" $root | fromYaml) $destination).port }}
           protocol: TCP
     {{- end }}
+    {{- if and (eq $name "app") $root.Values.postgresql.enabled }}
+    - to:
+        - podSelector:
+            matchLabels:
+              {{- include "idea.selector" (dict "root" $root "component" "postgresql") | nindent 14 }}
+      ports:
+        - {port: 5432, protocol: TCP}
+    {{- end }}
     {{- with index $root.Values.network (printf "%sHTTPSPeers" $name) }}
     - to:
         {{- toYaml . | nindent 8 }}

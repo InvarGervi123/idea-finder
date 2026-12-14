@@ -16,6 +16,8 @@ dependencies = [
     "opentelemetry-api==1.39.1",
     "opentelemetry-sdk==1.39.1",
     "opentelemetry-exporter-otlp-proto-http==1.39.1",
+    "psycopg[binary]==3.3.3",
+    "psycopg-pool==3.3.0",
     "pydantic>=2.10,<3",
     "python-dotenv>=1,<2",
     "tzdata>=2025.1",

@@ -3,11 +3,12 @@ from __future__ import annotations
 import json
 import sqlite3
 from collections.abc import Iterator
-from contextlib import closing, contextmanager
+from contextlib import closing, contextmanager, nullcontext
 from pathlib import Path
 from typing import TYPE_CHECKING, TypedDict
 
 from idea_finder.models import Analysis, Evidence, Insight, Post, ValidatedPost
+from idea_finder.postgresql import Postgres, PostgresConnection
 from idea_finder.tracing import database_span, span
 
 if TYPE_CHECKING:
@@ -24,57 +25,75 @@ class Result(TypedDict):
     insight: Insight
 
 
+SCHEMA_V1 = (
+    """
+    CREATE TABLE IF NOT EXISTS results (
+        source TEXT NOT NULL,
+        external_id TEXT NOT NULL,
+        provider TEXT NOT NULL,
+        url TEXT NOT NULL,
+        published_at TEXT NOT NULL,
+        comments INTEGER,
+        likes INTEGER,
+        insight TEXT,
+        PRIMARY KEY (source, external_id, provider),
+        UNIQUE (url, provider)
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS snapshots (
+        source TEXT PRIMARY KEY,
+        etag TEXT,
+        generation INTEGER NOT NULL
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS evidence (
+        source TEXT NOT NULL,
+        key TEXT NOT NULL,
+        payload TEXT NOT NULL,
+        PRIMARY KEY (source, key)
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS data_quality_batches (
+        sequence INTEGER PRIMARY KEY,
+        batch_id TEXT NOT NULL UNIQUE,
+        report TEXT NOT NULL
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS validated_posts (
+        batch_id TEXT NOT NULL,
+        source_row INTEGER NOT NULL,
+        payload TEXT NOT NULL,
+        PRIMARY KEY (batch_id, source_row)
+    )
+    """,
+)
+
+
 class Store:
-    def __init__(self, path: Path, *, timeout: float = 5) -> None:
+    def __init__(self, path: Path, *, timeout: float = 5, postgres: Postgres | None = None) -> None:
         self.path = path
         self.timeout = timeout
-        path.parent.mkdir(parents=True, exist_ok=True)
-        with self.connect() as conn:
-            conn.execute("PRAGMA journal_mode=WAL")
-            conn.execute("""
-                CREATE TABLE IF NOT EXISTS results (
-                    source TEXT NOT NULL,
-                    external_id TEXT NOT NULL,
-                    provider TEXT NOT NULL,
-                    url TEXT NOT NULL,
-                    published_at TEXT NOT NULL,
-                    comments INTEGER,
-                    likes INTEGER,
-                    insight TEXT,
-                    PRIMARY KEY (source, external_id, provider),
-                    UNIQUE (url, provider)
-                )
-            """)
+        self.postgres = postgres
+        if postgres is not None:
+            try:
+                postgres.migrate(SCHEMA_V1)
+            except BaseException:
+                postgres.pool.close()
+                raise
+        else:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with self.connect() as conn:
+                conn.execute("PRAGMA journal_mode=WAL")
+                for statement in SCHEMA_V1:
+                    conn.execute(statement)
 
-            conn.execute("""
-                CREATE TABLE IF NOT EXISTS snapshots (
-                    source TEXT PRIMARY KEY,
-                    etag TEXT,
-                    generation INTEGER NOT NULL
-                )
-            """)
-            conn.execute("""
-                CREATE TABLE IF NOT EXISTS evidence (
-                    source TEXT NOT NULL,
-                    key TEXT NOT NULL,
-                    payload TEXT NOT NULL,
-                    PRIMARY KEY (source, key)
-                )
-            """)
-
-            conn.executescript("""
-                CREATE TABLE IF NOT EXISTS data_quality_batches (
-                    sequence INTEGER PRIMARY KEY,
-                    batch_id TEXT NOT NULL UNIQUE,
-                    report TEXT NOT NULL
-                );
-                CREATE TABLE IF NOT EXISTS validated_posts (
-                    batch_id TEXT NOT NULL,
-                    source_row INTEGER NOT NULL,
-                    payload TEXT NOT NULL,
-                    PRIMARY KEY (batch_id, source_row)
-                );
-            """)
+    @classmethod
+    def configured(cls, path: Path, *, timeout: float = 5) -> Store:
+        return cls(path, timeout=timeout, postgres=Postgres.configured())
 
     def save_quality_batch(
         self, batch_id: str, report: str, records: list[tuple[int, str]]
@@ -154,7 +173,10 @@ class Store:
         if not rows or any(row.source != source for row in rows):
             raise ValueError("Invalid or empty evidence snapshot")
         with self.connect() as conn:
-            conn.execute("BEGIN IMMEDIATE")
+            if isinstance(conn, PostgresConnection):
+                conn.lock("snapshot", source)
+            else:
+                conn.execute("BEGIN IMMEDIATE")
             current = conn.execute(
                 "SELECT generation FROM snapshots WHERE source = ?", (source,)
             ).fetchone()
@@ -181,7 +203,11 @@ class Store:
             ]
 
     @contextmanager
-    def connect(self) -> Iterator[sqlite3.Connection]:
+    def connect(self) -> Iterator[sqlite3.Connection | PostgresConnection]:
+        if self.postgres is not None:
+            with self.postgres.connect() as postgres_conn:
+                yield postgres_conn
+            return
         with database_span("sqlite.transaction"):
             conn = sqlite3.connect(self.path, timeout=self.timeout)
             conn.row_factory = sqlite3.Row
@@ -193,16 +219,26 @@ class Store:
 
     @span("ingest.record")
     def record(self, post: Post | ValidatedPost, analyzer: Analyzer) -> str:
+        if self.postgres is not None:
+            with self.postgres.connect() as conn:
+                # Both external IDs and URLs must deduplicate across processes.
+                conn.lock("ingest", analyzer.name)
+                return self._record(post, analyzer, conn)
         # Coordinate ingestion across processes without holding the SQLite writer lock.
         lock_path = self.path.resolve().with_suffix(self.path.suffix + ".ingest.lock")
         with closing(sqlite3.connect(lock_path, timeout=130)) as lock, lock:
             lock.execute("BEGIN IMMEDIATE")
             return self._record(post, analyzer)
 
-    def _record(self, post: Post | ValidatedPost, analyzer: Analyzer) -> str:
+    def _record(
+        self,
+        post: Post | ValidatedPost,
+        analyzer: Analyzer,
+        transaction: PostgresConnection | None = None,
+    ) -> str:
         identity = (analyzer.name, post.source, post.external_id, str(post.url))
         predicate = "provider = ? AND ((source = ? AND external_id = ?) OR url = ?)"
-        with self.connect() as conn:
+        with nullcontext(transaction) if transaction else self.connect() as conn:
             existing = conn.execute(f"SELECT 1 FROM results WHERE {predicate}", identity).fetchone()
         analysis = None
         if not existing:
@@ -210,11 +246,13 @@ class Store:
                 analysis = Analysis.model_validate_json(
                     analyzer.analyze(post.text).model_dump_json()
                 )
-        with self.connect() as conn:
-            conn.execute("BEGIN IMMEDIATE")
+        with nullcontext(transaction) if transaction else self.connect() as conn:
+            comparison = "IS DISTINCT FROM" if transaction else "IS NOT"
+            if transaction is None:
+                conn.execute("BEGIN IMMEDIATE")
             duplicate = conn.execute(
                 f"""UPDATE results SET comments = ?, likes = ? WHERE {predicate}
-                    AND (comments IS NOT ? OR likes IS NOT ?)""",
+                    AND (comments {comparison} ? OR likes {comparison} ?)""",
                 (post.comments, post.likes, *identity, post.comments, post.likes),
             )
             if (

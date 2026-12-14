@@ -25,6 +25,7 @@ from werkzeug.exceptions import HTTPException
 
 from idea_finder.dashboard import create_app
 from idea_finder.mlops_registry import Registry, registry_path
+from idea_finder.postgresql import DATABASE_ERRORS, POSTGRES_UNAVAILABLE, Postgres
 from idea_finder.storage import Store
 
 
@@ -55,7 +56,7 @@ class DataQualityCollector(Collector):
     def collect(self) -> list[GaugeMetricFamily]:
         try:
             data = self.store.quality_snapshot()
-        except sqlite3.Error:
+        except DATABASE_ERRORS:
             return [
                 GaugeMetricFamily("idea_finder_data_quality_readable", "Quality state readable", 0)
             ]
@@ -65,6 +66,23 @@ class DataQualityCollector(Collector):
                 GaugeMetricFamily(f"idea_finder_data_quality_{key}", key.replace("_", " "), value)
                 for key, value in data.items()
             ),
+        ]
+
+
+class PostgresCollector(Collector):
+    def __init__(self, postgres: Postgres) -> None:
+        self.postgres = postgres
+
+    def collect(self) -> list[GaugeMetricFamily]:
+        stats = self.postgres.pool.get_stats()
+        return [
+            GaugeMetricFamily(f"idea_finder_postgresql_{name}", description, stats[key])
+            for name, key, description in (
+                ("pool_size", "pool_size", "Current PostgreSQL pool size"),
+                ("pool_available", "pool_available", "Idle connections available"),
+                ("pool_waiting", "requests_waiting", "Requests waiting for a connection"),
+                ("pool_limit", "pool_max", "Maximum pool size per worker"),
+            )
         ]
 
 
@@ -82,12 +100,14 @@ class JsonFormatter(logging.Formatter):
 
 
 def production_app() -> Flask:
-    store = Store(Path(os.environ["IDEA_FINDER_DB"]), timeout=0.25)
+    store = Store.configured(Path(os.environ["IDEA_FINDER_DB"]), timeout=0.25)
     app = create_app(store)
     registry = CollectorRegistry()
     ProcessCollector(registry=registry)
     registry.register(MLOpsCollector(Registry(registry_path(store.path))))
     registry.register(DataQualityCollector(store))
+    if store.postgres is not None:
+        registry.register(PostgresCollector(store.postgres))
     requests = Counter(
         "idea_finder_http_requests",
         "Completed HTTP requests",
@@ -103,7 +123,7 @@ def production_app() -> Flask:
 
     slots = BoundedSemaphore(int(os.getenv("IDEA_FINDER_DASHBOARD_SLOTS", "3")))
     active = Gauge("idea_finder_dashboard_active", "Admitted dashboard requests", registry=registry)
-    readiness = Gauge("idea_finder_ready", "Latest SQLite readiness result", registry=registry)
+    readiness = Gauge("idea_finder_ready", "Latest database readiness result", registry=registry)
     busy = Counter("idea_finder_sqlite_busy", "SQLite contention failures", registry=registry)
 
     @app.get("/healthz")
@@ -116,7 +136,7 @@ def production_app() -> Flask:
             with store.connect() as conn:
                 for table in ("results", "evidence", "snapshots"):
                     conn.execute(f"SELECT 1 FROM {table} LIMIT 1").fetchone()
-        except sqlite3.Error:
+        except DATABASE_ERRORS:
             readiness.set(0)
             return {"status": "unavailable"}, 503
         readiness.set(1)
@@ -175,6 +195,8 @@ def production_app() -> Flask:
     def internal_error(error: Exception) -> HTTPException | Response | tuple[dict[str, str], int]:
         if isinstance(error, HTTPException):
             return error
+        if isinstance(error, POSTGRES_UNAVAILABLE):
+            return unavailable("database_unavailable")
         if isinstance(error, sqlite3.OperationalError):
             code = getattr(error, "sqlite_errorcode", 0)
             if code & 255 in {sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED}:

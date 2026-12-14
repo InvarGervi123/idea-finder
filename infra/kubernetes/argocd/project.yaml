@@ -17,3 +17,6 @@ spec:
     - {group: "", kind: ConfigMap}
     - {group: apps, kind: Deployment}
     - {group: networking.k8s.io, kind: NetworkPolicy}
+    - {group: apps, kind: StatefulSet}
+    - {group: batch, kind: CronJob}
+    - {group: batch, kind: Job}

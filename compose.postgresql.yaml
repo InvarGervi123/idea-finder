@@ -1,0 +1,80 @@
+# Use together with compose.yaml.
+x-postgres: &postgres
+  image: postgres:17.9-bookworm@sha256:47f917f7409eacd22fc5dfb1dee634e1b55cf0c01d1a7eb701be2227a03e0641
+  user: "999:999"
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  mem_limit: 512m
+  cpus: 1.0
+  pids_limit: 128
+
+services:
+  app:
+    environment:
+      IDEA_FINDER_DB_BACKEND: postgresql
+      IDEA_FINDER_PG_DSN: "host=postgres dbname=ideas user=idea_app sslmode=disable"
+      IDEA_FINDER_PG_PASSWORD_FILE: /run/secrets/postgres_app
+      BACKUP_ROOT: /var/lib/postgresql/data/archives
+      IDEA_FINDER_PG_POOL_SIZE: ${IDEA_FINDER_PG_POOL_SIZE:-4}
+    secrets: [postgres_app]
+    networks: [default, database]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  postgres:
+    <<: *postgres
+    restart: unless-stopped
+    networks: [database]
+    environment:
+      PGDATA: /var/lib/postgresql/data/pgdata
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_admin
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
+      IDEA_APP_PASSWORD_FILE: /run/secrets/postgres_app
+    command: [postgres, -c, max_connections=40, -c, shared_buffers=64MB]
+    secrets: [postgres_admin, postgres_app]
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./infra/kubernetes/chart/files/postgresql/10-idea-finder.sh:/docker-entrypoint-initdb.d/10-idea-finder.sh:ro
+    tmpfs: ["/tmp:mode=1777", "/var/run/postgresql:uid=999,gid=999,mode=3775"]
+    healthcheck:
+      test: [CMD, pg_isready, -h, "127.0.0.1", -U, idea_app, -d, ideas]
+      interval: 3s
+      timeout: 2s
+      retries: 15
+
+  postgres-archive:
+    <<: *postgres
+    profiles: [pg-ops]
+    networks: [database]
+    environment:
+      PGHOST: postgres
+      PGUSER: idea_app
+      PGDATABASE: ideas
+      PGSSLMODE: disable
+      PG_PASSWORD_FILE: /run/secrets/postgres_app
+      BACKUP_ROOT: /var/lib/postgresql/data/archives
+    entrypoint: [sh, /ops/archive.sh]
+    secrets: [postgres_app]
+    volumes:
+      - postgres-backups:/var/lib/postgresql/data
+      - ./infra/kubernetes/chart/files/postgresql/archive.sh:/ops/archive.sh:ro
+    tmpfs: ["/tmp:mode=1777"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+secrets:
+  postgres_admin:
+    file: ${POSTGRES_ADMIN_PASSWORD_FILE:-./secrets/postgres_admin}
+  postgres_app:
+    file: ${POSTGRES_APP_PASSWORD_FILE:-./secrets/postgres_app}
+
+volumes:
+  postgres-data:
+  postgres-backups:
+
+networks:
+  database:
+    internal: true

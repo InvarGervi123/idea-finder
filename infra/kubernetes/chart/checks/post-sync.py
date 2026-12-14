@@ -43,7 +43,11 @@ def main() -> None:
     assert json.loads(read("app", 8000, "/healthz"))["status"] == "ok"
     assert json.loads(read("app", 8000, "/readyz"))["status"] == "ok"
     assert b"Idea" in read("app", 8000, "/?lang=en")
-    assert b"idea_finder_http_requests_total" in read("app", 8000, "/metrics")
+    metrics = read("app", 8000, "/metrics")
+    assert b"idea_finder_http_requests_total" in metrics
+    if os.environ.get("VERIFY_POSTGRESQL") == "true":
+        assert b"idea_finder_postgresql_pool_limit" in metrics
+        assert b"idea_finder_data_quality_readable 1.0" in metrics
     if os.environ["VERIFY_OLLAMA"] == "true":
         assert isinstance(json.loads(read("ollama", 11434, "/api/tags"))["models"], list)
     if os.environ["VERIFY_MONITORING"] == "true":
