@@ -2,11 +2,11 @@
 set -euo pipefail
 umask 077
 repo=$(cd "$(dirname "$0")/../.." && pwd -P)
-scope=${1:?Use platform, development or staging}
+scope=${1:?Use platform, development, staging or localstack}
 operation=${2:?Use init, validate, plan, apply, output or destroy}
 shift 2
 case "$scope" in
-  platform) root=platform ;;
+  platform|localstack) root=$scope ;;
   development|staging) root=environment ;;
   *) exit 2 ;;
 esac
@@ -31,6 +31,13 @@ state="$state_dir/terraform.tfstate"
 for path in "$TF_DATA_DIR" "$state" "$state_dir/cluster-uid"; do
   [[ ! -L "$path" ]] || { echo "State paths may not be symlinks." >&2; exit 2; }
 done
+if [[ "$scope" == localstack ]]; then
+  while IFS= read -r name; do
+    case "$name" in
+      TF_CLI_ARGS*) unset "$name" ;;
+    esac
+  done < <(compgen -e)
+fi
 case "$operation" in
   init)
     [[ $# == 0 ]]
@@ -46,6 +53,29 @@ case "$operation" in
   plan|apply|destroy) ;;
   *) exit 2 ;;
 esac
+
+if [[ "$scope" == localstack ]]; then
+  for option in "$@"; do
+    case "$operation:$option" in
+      plan:-detailed-exitcode|apply:-auto-approve|destroy:-auto-approve) ;;
+      *) echo "Unsupported argument: $option" >&2; exit 2 ;;
+    esac
+  done
+  # Keep inherited AWS settings, proxies and Terraform argument injection out of API calls.
+  while IFS= read -r name; do
+    case "$name" in
+      AWS_*|HTTP_PROXY|HTTPS_PROXY|ALL_PROXY|http_proxy|https_proxy|all_proxy)
+        unset "$name"
+        ;;
+    esac
+  done < <(compgen -e)
+  export AWS_CONFIG_FILE=/dev/null AWS_SHARED_CREDENTIALS_FILE=/dev/null
+  export AWS_EC2_METADATA_DISABLED=true NO_PROXY=127.0.0.1 no_proxy=127.0.0.1
+  port=${IDEA_LOCALSTACK_PORT:-4566}
+  input=true
+  if [[ "$operation" == plan || $# != 0 ]]; then input=false; fi
+  exec "${tf[@]}" "$operation" "-input=$input" -lock-timeout=45s "$@" "-var=port=$port"
+fi
 
 kubeconfig=${IDEA_TF_KUBECONFIG:?Set IDEA_TF_KUBECONFIG}
 context=${IDEA_TF_CONTEXT:?Set IDEA_TF_CONTEXT}

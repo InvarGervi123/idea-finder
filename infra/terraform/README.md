@@ -109,3 +109,9 @@ and the platform, checks that staging survives development destruction,
 and recreates the platform and development with new namespace identities.
 The Trivy gate scans both committed Terraform roots and the rendered
 GitOps seed chart using the embedded checks in Trivy 0.77.0.
+
+## Local AWS
+
+The opt-in [LocalStack root](../localstack/README.md) shares the Terraform
+runner and state layout. It provisions an independent local AWS emulator and
+does not need a Kubernetes cluster.

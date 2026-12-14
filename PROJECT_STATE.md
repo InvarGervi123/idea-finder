@@ -231,3 +231,22 @@
 - The [bootstrap guide](infra/terraform/README.md) and
   [verification report](reports/terraform-infrastructure.md) record
   commands, Trivy and regression results, and production limitations.
+
+## Local AWS infrastructure
+
+- `feature/aws-localstack` extends `feature/terraform-infrastructure` at `a9ab772`.
+  An opt-in Compose overlay runs a pinned Apache-2.0 LocalStack Community archive
+  without a subscription or auth token. The Terraform runner uses independent
+  local state and loopback AWS API endpoints. The emulator runs on an internal
+  Docker network.
+- Terraform manages S3 backup and report buckets, S3 report notifications to
+  SQS, and a scoped IAM policy. Prometheus scrapes the emulator's service health.
+  The [LocalStack guide](infra/localstack/README.md) covers transfer, delivery,
+  monitoring and teardown.
+- The archived image is unsupported and emulator state is ephemeral. IAM
+  enforcement and Cloud Pods are excluded. Full regression runs in GitHub Actions.
+- Verified all 11 resources applied and destroyed with a no-change plan in
+  between. Backup and report copies matched byte-for-byte, SQLite verification
+  passed, SQS delivered the report event, the IAM policy was readable, and all
+  four Prometheus service health gauges were ready. Eight targeted operations
+  tests and the Terraform HIGH/CRITICAL scan passed.

@@ -1,0 +1,80 @@
+x-localstack-image: &localstack-image localstack/localstack:community-archive@sha256:6b6172cfceb04b4fbc35097a55f717c365a35fafa572be49f7341771cf9023ed
+
+services:
+  localstack:
+    image: *localstack-image
+    profiles: [local-aws]
+    environment:
+      SERVICES: s3,sqs,iam,sts
+      EAGER_SERVICE_LOADING: "1"
+      DISABLE_EVENTS: "1"
+      DISABLE_CRON_DOWNLOAD: "1"
+      # The pinned AWS provider expects an account ID and queue name in the URL path.
+      SQS_ENDPOINT_STRATEGY: "off"
+      LOCALSTACK_HOST: 127.0.0.1:4566
+      AWS_ACCESS_KEY_ID: test
+      AWS_SECRET_ACCESS_KEY: test
+      AWS_DEFAULT_REGION: us-east-1
+      AWS_EC2_METADATA_DISABLED: "true"
+      AWS_PAGER: ""
+    networks: [local-aws]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import json, urllib.request; health = json.load(urllib.request.urlopen('http://127.0.0.1:4566/_localstack/health', timeout=2)); assert all(health['services'].get(s) in ('available', 'running') for s in ('s3', 'sqs', 'iam', 'sts'))"
+      interval: 3s
+      timeout: 3s
+      retries: 15
+    logging: &localstack-logging
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  localstack-gateway:
+    image: *localstack-image
+    profiles: [local-aws]
+    entrypoint: [python, /gateway.py]
+    volumes: [./infra/localstack/gateway.py:/gateway.py:ro]
+    ports: ["127.0.0.1:${IDEA_LOCALSTACK_PORT:-4566}:4566"]
+    networks: [local-aws, local-aws-edge]
+    depends_on:
+      localstack:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:4566/_localstack/health', timeout=2).close()"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+    user: "65534:65534"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    logging: *localstack-logging
+
+  localstack-metrics:
+    image: *localstack-image
+    profiles: [local-aws]
+    entrypoint: [python, /metrics.py]
+    healthcheck:
+      disable: true
+    volumes: [./infra/localstack/metrics.py:/metrics.py:ro]
+    networks: [local-aws]
+    user: "65534:65534"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    logging: *localstack-logging
+
+  prometheus:
+    networks: [default, local-aws]
+    volumes:
+      - ./infra/localstack/targets.json:/etc/prometheus/targets/localstack.json:ro
+
+networks:
+  local-aws:
+    internal: true
+  local-aws-edge: {}

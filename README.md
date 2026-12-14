@@ -208,6 +208,7 @@ The [distributed tracing guide](infra/tracing/README.md) covers OTLP, Jaeger and
 The [PostgreSQL operations guide](infra/postgresql/README.md) covers the optional backend, migrations, deployment, monitoring and recovery.
 The [Kafka streaming guide](infra/kafka/README.md) covers asynchronous analysis, Kafka deployment and recovery.
 The [Terraform bootstrap guide](infra/terraform/README.md) covers local platform provisioning and separate development and staging state.
+The [LocalStack guide](infra/localstack/README.md) covers opt-in local S3 backup and report storage, SQS events and IAM configuration.
 See the [Kind verification report](reports/kubernetes-gitops.md) for observed rollout
 and recovery behavior.
 
