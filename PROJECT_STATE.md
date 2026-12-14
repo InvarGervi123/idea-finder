@@ -218,3 +218,16 @@
   [verification report](reports/kafka-event-streaming.md). The bundled
   single-node broker uses private plaintext transport. Multi-broker failover,
   encrypted production transport and real provider workloads remain open.
+
+## Terraform infrastructure
+
+- `feature/terraform-infrastructure` extends the Kafka branch at `8aa3a9b`.
+  Three reusable modules provision namespaces and policy, install Argo CD,
+  and register scoped GitOps applications. Platform, development, and staging
+  have separate local state bound to the target cluster UID.
+- Local Kind verification covered real apply and destroy, no-change plans,
+  development drift repair without staging changes, and recreation with
+  fresh namespace identities and a successful Argo CD PostSync.
+- The [bootstrap guide](infra/terraform/README.md) and
+  [verification report](reports/terraform-infrastructure.md) record
+  commands, Trivy and regression results, and production limitations.

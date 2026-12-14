@@ -1,0 +1,5 @@
+apiVersion: v2
+name: idea-finder-gitops-seed
+description: Scoped Argo CD registration without application workloads
+version: 0.1.0
+type: application

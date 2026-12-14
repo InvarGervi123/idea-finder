@@ -1,0 +1,14 @@
+project:
+  sourceRepos: [https://github.com/OpenTechIL/idea-finder.git]
+  destinations:
+    - {server: "https://kubernetes.default.svc", namespace: idea-staging}
+  clusterResourceWhitelist: []
+  namespaceResourceWhitelist:
+    - {group: apps, kind: Deployment}
+application:
+  destination: {server: "https://kubernetes.default.svc", namespace: idea-staging}
+  source:
+    repoURL: https://github.com/OpenTechIL/idea-finder.git
+    targetRevision: 8aa3a9bbee495c44e988a2c38861b249716bf873
+    path: infra/kubernetes/chart
+  syncPolicy: {syncOptions: [PruneLast=true]}

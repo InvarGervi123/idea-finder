@@ -10,3 +10,18 @@ __pycache__/
 /infra/ansible/inventory.ini
 /infra/ansible/vault.yml
 /reports/data-quality-local.json
+
+# Terraform runtime data and operator inputs. Dependency lockfiles are tracked.
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.plan
+*.tfvars
+*.tfvars.json
+*.tfbackend
+*.kubeconfig
+.terraformrc
+terraform.rc
+crash.log
+crash.*.log

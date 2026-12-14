@@ -1,0 +1,5 @@
+revision        = "8aa3a9bbee495c44e988a2c38861b249716bf873"
+app_image       = "idea-finder:local"
+local_app_image = true
+profile         = "sqlite"
+automated_sync  = true

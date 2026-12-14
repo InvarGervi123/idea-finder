@@ -117,3 +117,23 @@ jobs:
           infra/kubernetes/argocd/delivery/install.sh kind-idea-ci
           timeout 700 infra/kubernetes/argocd/delivery/drill.sh kind-idea-ci
           IDEA_KAFKA_CHECK=true timeout 500 infra/postgresql/check-kubernetes.sh kind-idea-ci
+      - name: Scan Terraform IaC and verify an isolated apply and destroy
+        env:
+          TF_TOOLS: ${{ runner.temp }}/idea-terraform-bin
+        run: |
+          mkdir -p "$TF_TOOLS"
+          curl -fsSL --max-time 90 \
+            https://releases.hashicorp.com/terraform/1.15.9/terraform_1.15.9_linux_amd64.zip \
+            -o "$TF_TOOLS/terraform.zip"
+          printf '%s  %s\n' 76edd0b22d2f27d3d2e097cd793209646f719cf60f02ff3af626b07361137da1 \
+            "$TF_TOOLS/terraform.zip" | sha256sum -c -
+          unzip -q "$TF_TOOLS/terraform.zip" terraform -d "$TF_TOOLS"
+          export PATH="$TF_TOOLS:$PATH"
+          infra/terraform/scan.sh
+          argo=quay.io/argoproj/argocd@sha256:3c9b3b33a7e6c9c56a9d8417af1845afc516f714941962208b125017bbc1e4b1
+          redis=ecr-public.aws.com/docker/library/redis@sha256:59b6e694653476de2c992937ebe1c64182af4728e54bb49e9b7a6c26614d8933
+          timeout 280 docker pull "$argo"
+          timeout 120 docker pull "$redis"
+          docker tag "$argo" quay.io/argoproj/argocd:v3.2.0
+          docker tag "$redis" ecr-public.aws.com/docker/library/redis:8.2.2-alpine
+          timeout 900 infra/terraform/check.sh
