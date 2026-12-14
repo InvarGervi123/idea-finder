@@ -191,6 +191,12 @@ after a successful live call, in bytes, when the server exposes it. Temporary
 inference allocations and other processes are outside that measurement. Cached
 calls have no performance samples. [Ollama running-model API](https://docs.ollama.com/api/ps)
 
+## Internal developer platform
+
+The [developer platform guide](infra/platform/README.md) covers local Compose
+development and Kind staging, including setup, deployment, health, logs, and
+SQLite backup and recovery through one CLI.
+
 ## Production operations
 
 Use the [operations guide](infra/OPERATIONS.md) for Docker Compose with Ollama, Prometheus and

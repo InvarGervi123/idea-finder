@@ -250,3 +250,15 @@
   passed, SQS delivered the report event, the IAM policy was readable, and all
   four Prometheus service health gauges were ready. Eight targeted operations
   tests and the Terraform HIGH/CRITICAL scan passed.
+
+## Internal developer platform
+
+- `feature/platform-engineering` extends `feature/aws-localstack` at `6cb6651`.
+  The [platform guide](infra/platform/README.md) covers the unified CLI,
+  minimal Compose development, and Terraform/Argo CD staging on local Kind.
+- The CLI checks target identity, requires interactive Terraform approval,
+  submits Argo sync without pruning, and delegates SQLite backup and
+  confirmed fresh-target recovery to the existing recovery automation.
+- Verified 10 targeted CLI tests, Ruff and the development doctor against
+  the local Docker daemon. Live platform deploy and recovery were not run
+  locally. Full regressions are delegated to the existing GitHub Actions workflow.
