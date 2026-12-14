@@ -290,3 +290,6 @@
   checks passed. The policy gate did not use a cluster or apply infrastructure.
 - The [policy guide](infra/policy/README.md) covers the exact-scope, expiring
   exception format and static analysis limits. Full regression runs in hosted CI.
+- The initial hosted run could not load the exception data because the
+  repository-wide `data/` ignore rule excluded it. The exception registry
+  is now tracked through a file-specific override.
