@@ -173,6 +173,9 @@ spec:
               {{- end }}
               - {key: providers.yml, path: dashboards/providers.yml}
               - {key: idea-finder.json, path: files/idea-finder.json}
+              {{- if $root.Values.kafka.autoscaling.enabled }}
+              - {key: autoscaling.json, path: files/autoscaling.json}
+              {{- end }}
         - name: credentials
           secret:
             secretName: {{ required "grafana.existingSecret is required" $values.existingSecret }}

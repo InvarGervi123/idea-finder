@@ -88,7 +88,10 @@ jobs:
           tar -xzf conftest.tar.gz conftest
           echo "$POLICY_BIN" >> "$GITHUB_PATH"
       - name: Enforce infrastructure policy
-        run: infra/policy/check.sh
+        run: |
+          curl -fsSL --max-time 30 https://kedacore.github.io/charts/keda-2.18.3.tgz \
+            -o "$RUNNER_TEMP/keda-2.18.3.tgz"
+          infra/policy/check.sh "$RUNNER_TEMP/keda-2.18.3.tgz"
       - name: Scan committed source for secrets
         run: infra/security/scan-secrets.sh
       - name: Build the production container

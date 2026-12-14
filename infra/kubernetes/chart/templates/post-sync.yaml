@@ -35,7 +35,9 @@ spec:
           env:
             - {name: RELEASE_NAME, value: {{ .Release.Name | quote }}}
             - {name: VERIFY_OLLAMA, value: {{ .Values.ollama.enabled | quote }}}
-            - {name: VERIFY_KAFKA, value: {{ .Values.kafka.enabled | quote }}}
+            {{- $autoscaling := .Values.kafka.autoscaling }}
+            - {name: VERIFY_KAFKA, value: {{ and .Values.kafka.enabled (or (not $autoscaling.enabled) (gt (int $autoscaling.minReplicas) 0)) | quote }}}
+            - {name: VERIFY_KEDA, value: {{ $autoscaling.enabled | quote }}}
             - {name: VERIFY_POSTGRESQL, value: {{ .Values.postgresql.enabled | quote }}}
             - {name: VERIFY_MONITORING, value: {{ .Values.monitoring.enabled | quote }}}
           resources:

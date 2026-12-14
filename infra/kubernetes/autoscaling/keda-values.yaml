@@ -1,0 +1,27 @@
+enableServiceLinks: false
+image:
+  pullPolicy: IfNotPresent
+  keda:
+    tag: 2.18.3@sha256:ca8aacc2041052eb369f97c36399bcd8406431f81f3e77e9ce6051de5ae3e953
+  metricsApiServer:
+    tag: 2.18.3@sha256:aab4329f6a6f5d773e75c3c41c407c32230fe2751632f51d3ef07dc4edb4bbf9
+  webhooks:
+    tag: 2.18.3@sha256:801eb84be82e32775d7b9793e7e475f75d5d8cd7d9e98fbe90022b603cff88a5
+watchNamespace: idea-finder
+rbac:
+  enabledCustomScaledRefKinds: false
+permissions:
+  operator:
+    restrict: {secret: true}
+  metricServer:
+    restrict: {secret: true}
+podSecurityContext:
+  operator:
+    seccompProfile: {type: RuntimeDefault}
+  metricServer:
+    seccompProfile: {type: RuntimeDefault}
+  webhooks:
+    seccompProfile: {type: RuntimeDefault}
+prometheus:
+  operator:
+    enabled: true

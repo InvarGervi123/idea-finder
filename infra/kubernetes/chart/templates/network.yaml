@@ -78,6 +78,12 @@ spec:
       ports:
         - {port: 8081, protocol: TCP}
     {{- end }}
+    {{- if and (eq $name "prometheus") $root.Values.kafka.autoscaling.enabled }}
+    - to:
+        -
+          {{- include "idea.kedaOperatorPeer" $root | nindent 10 }}
+      ports: [{port: 8080, protocol: TCP}]
+    {{- end }}
     {{- with index $root.Values.network (printf "%sHTTPSPeers" $name) }}
     - to:
         {{- toYaml . | nindent 8 }}

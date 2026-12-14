@@ -15,6 +15,10 @@ spec:
         - podSelector:
             matchLabels:
               idea-finder.io/kafka-client: {{ .Release.Name }}
+        {{- if .Values.kafka.autoscaling.enabled }}
+        -
+          {{- include "idea.kedaOperatorPeer" . | nindent 10 }}
+        {{- end }}
       ports: [{port: 9092, protocol: TCP}]
   egress: []
 {{- range $role := list "worker" "producer" "topics" }}

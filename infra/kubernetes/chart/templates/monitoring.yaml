@@ -19,6 +19,16 @@ data:
             port: 8081
             refresh_interval: 15s
     {{- end }}
+    {{- if .Values.kafka.autoscaling.enabled }}
+      - job_name: idea-finder-keda
+        static_configs:
+          - targets: ["keda-operator.{{ .Values.kafka.autoscaling.operatorNamespace }}.svc:8080"]
+        metric_relabel_configs:
+          - source_labels: [namespace, scaledObject]
+            separator: /
+            regex: {{ printf "%s/%s-kafka-worker" .Release.Namespace .Release.Name | regexQuoteMeta | quote }}
+            action: keep
+    {{- end }}
   datasource.yml: |
     apiVersion: 1
     datasources:
@@ -47,6 +57,10 @@ data:
       - name: idea-finder
         options:
           path: /etc/grafana/provisioning/files
+  {{- if .Values.kafka.autoscaling.enabled }}
+  autoscaling.json: |
+    {{- .Files.Get "files/autoscaling.json" | nindent 4 }}
+  {{- end }}
   idea-finder.json: |
     {{- .Files.Get "files/idea-finder.json" | nindent 4 }}
 {{- end }}

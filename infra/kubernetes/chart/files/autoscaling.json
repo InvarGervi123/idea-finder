@@ -1,0 +1,96 @@
+{
+  "uid": "idea-finder-autoscaling",
+  "title": "Idea Finder Kafka autoscaling",
+  "schemaVersion": 39,
+  "refresh": "15s",
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Kafka lag reported to HPA",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max(keda_scaler_metrics_value{job=\"idea-finder-keda\"})"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Kafka trigger active",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max(keda_scaler_active{job=\"idea-finder-keda\"})"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Ready worker scrape targets",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "count(idea_finder_kafka_ready{job=\"idea-finder-kafka\"} == 1) or (0 * max(up{job=\"idea-finder-keda\"}))"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Scaler errors per second",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(keda_scaled_object_errors_total{job=\"idea-finder-keda\"}[5m]))"
+        }
+      ]
+    }
+  ]
+}

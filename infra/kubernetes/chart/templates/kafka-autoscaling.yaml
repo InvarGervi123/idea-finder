@@ -1,0 +1,46 @@
+{{- $scaling := .Values.kafka.autoscaling }}
+{{- if $scaling.enabled }}
+{{- if not .Values.kafka.enabled }}{{ fail "Kafka autoscaling requires kafka.enabled" }}{{ end }}
+{{- $min := int $scaling.minReplicas }}
+{{- $max := int $scaling.maxReplicas }}
+{{- if or (lt $min 0) (lt $max 1) (gt $min $max) (gt $max (int .Values.kafka.partitions)) }}
+{{- fail "Kafka autoscaling requires 0 <= minReplicas <= maxReplicas <= kafka.partitions and maxReplicas >= 1" }}
+{{- end }}
+{{- if or (lt (int $scaling.lagThreshold) 1) (lt (int $scaling.pollingInterval) 1) (lt (int $scaling.cooldownPeriod) 1) (lt (int $scaling.scaleDownStabilization) 1) (gt (int $scaling.scaleDownStabilization) 3600) }}
+{{- fail "Kafka autoscaling intervals and lag threshold must be positive, with scaleDownStabilization at most 3600 seconds" }}
+{{- end }}
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: {{ .Release.Name }}-kafka-worker
+spec:
+  scaleTargetRef:
+    name: {{ .Release.Name }}-kafka-worker
+  pollingInterval: {{ $scaling.pollingInterval }}
+  cooldownPeriod: {{ $scaling.cooldownPeriod }}
+  minReplicaCount: {{ $scaling.minReplicas }}
+  maxReplicaCount: {{ $scaling.maxReplicas }}
+  advanced:
+    horizontalPodAutoscalerConfig:
+      behavior:
+        scaleUp:
+          policies:
+            - {type: Pods, value: 2, periodSeconds: 30}
+        scaleDown:
+          stabilizationWindowSeconds: {{ $scaling.scaleDownStabilization }}
+          policies:
+            - {type: Pods, value: 1, periodSeconds: 60}
+  triggers:
+    - type: kafka
+      metricType: AverageValue
+      metadata:
+        bootstrapServers: {{ printf "%s:9092" (include "idea.kafkaBrokerHost" .) | quote }}
+        consumerGroup: {{ .Values.kafka.group | quote }}
+        topic: {{ .Values.kafka.topic | quote }}
+        lagThreshold: {{ $scaling.lagThreshold | quote }}
+        activationLagThreshold: "0"
+        offsetResetPolicy: earliest
+        allowIdleConsumers: "false"
+        excludePersistentLag: "false"
+        scaleToZeroOnInvalidOffset: "false"
+{{- end }}

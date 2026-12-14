@@ -1,0 +1,7 @@
+postgresql: {enabled: true}
+kafka:
+  enabled: true
+  producer: {enabled: true}
+  autoscaling:
+    enabled: true
+    minReplicas: 0

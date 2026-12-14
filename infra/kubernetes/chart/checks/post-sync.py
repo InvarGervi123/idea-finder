@@ -21,6 +21,8 @@ def check_monitoring() -> None:
     expression = 'up{job="idea-finder"}'
     if os.environ.get("VERIFY_KAFKA") == "true":
         expression += ' and on() (idea_finder_kafka_ready{job="idea-finder-kafka"} == 1)'
+    if os.environ.get("VERIFY_KEDA") == "true":
+        expression += ' and on() (up{job="idea-finder-keda"} == 1)'
     query = urlencode({"query": expression})
     while monotonic() < deadline:
         try:

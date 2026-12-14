@@ -25,6 +25,7 @@ helm template idea infra/kubernetes/chart -f infra/kubernetes/chart/values-deliv
 kubectl kustomize --enable-helm infra/kubernetes > "$work/rendered/kustomize.yaml"
 kubectl kustomize --enable-helm --load-restrictor LoadRestrictionsNone infra/kubernetes/kafka > "$work/rendered/kustomize-kafka.yaml"
 kubectl kustomize --enable-helm infra/kubernetes/vault > "$work/rendered/kustomize-vault.yaml"
+kubectl kustomize --enable-helm infra/kubernetes/autoscaling > "$work/rendered/kustomize-autoscaling.yaml"
 kubectl kustomize --enable-helm infra/kubernetes/logging > "$work/rendered/kustomize-logging.yaml"
 helm template idea infra/kubernetes/chart -f infra/kubernetes/vault/values.yaml \
   --set kafka.enabled=true --set kafka.producer.enabled=true \
@@ -32,6 +33,12 @@ helm template idea infra/kubernetes/chart -f infra/kubernetes/vault/values.yaml 
   --set-string 'vault.mappings.kafka-producer.NYC_OPEN_DATA_APP_TOKEN=idea-secrets/nyc#value' \
   > "$work/rendered/vault-kafka.yaml"
 kubectl kustomize infra/kubernetes/chart/files/tracing > "$work/rendered/kustomize-tracing.yaml"
+
+if [[ -n ${1:-} ]]; then
+  printf '%s  %s\n' 8c0eecd5e6f719a9378e903ee1d9bc54faf95ecba6c78985a61bba0a1f5e5729 "$1" | sha256sum -c -
+  helm template keda "$1" --namespace keda -f infra/kubernetes/autoscaling/keda-values.yaml \
+    > "$work/rendered/keda-platform.yaml"
+fi
 
 conftest test --policy "$policy/rego" --data "$policy/data" --data "$work/context.json" \
   "$work/rendered"/*.yaml infra/kubernetes/argocd/*.yaml infra/kubernetes/argocd/delivery/*.yaml

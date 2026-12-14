@@ -54,7 +54,7 @@ spec:
             {{- toYaml $kafka.resources | nindent 12 }}
           env:
             - {name: KAFKA_CLUSTER_ID, value: {{ $kafka.clusterID | quote }}}
-            - {name: KAFKA_ADVERTISED_HOST, value: {{ $name }}}
+            - {name: KAFKA_ADVERTISED_HOST, value: {{ include "idea.kafkaBrokerHost" . | quote }}}
             - {name: KAFKA_HEAP_OPTS, value: "-Xms256m -Xmx384m"}
             - {name: JAVA_TOOL_OPTIONS, value: "-XX:ActiveProcessorCount=2"}
           ports:
@@ -103,7 +103,9 @@ kind: Deployment
 metadata:
   name: {{ $name }}-worker
 spec:
+  {{- if not $kafka.autoscaling.enabled }}
   replicas: {{ $kafka.worker.replicas }}
+  {{- end }}
   selector:
     matchLabels:
       {{- $worker | nindent 6 }}

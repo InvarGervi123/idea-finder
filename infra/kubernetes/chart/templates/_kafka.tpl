@@ -13,6 +13,23 @@ readOnlyRootFilesystem: true
 capabilities: {drop: [ALL]}
 {{- end }}
 
+{{- define "idea.kafkaBrokerHost" -}}
+{{- if .Values.kafka.autoscaling.enabled -}}
+{{- printf "%s-kafka.%s.svc" .Release.Name .Release.Namespace -}}
+{{- else -}}
+{{- printf "%s-kafka" .Release.Name -}}
+{{- end -}}
+{{- end }}
+
+{{- define "idea.kedaOperatorPeer" -}}
+namespaceSelector:
+  matchLabels:
+    kubernetes.io/metadata.name: {{ .Values.kafka.autoscaling.operatorNamespace | quote }}
+podSelector:
+  matchLabels:
+    app: keda-operator
+{{- end }}
+
 {{- define "idea.kafkaEnv" -}}
 - {name: IDEA_KAFKA_BROKERS, value: "{{ .Release.Name }}-kafka:9092"}
 - {name: IDEA_KAFKA_TOPIC, value: {{ .Values.kafka.topic | quote }}}

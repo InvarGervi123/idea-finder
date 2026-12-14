@@ -94,6 +94,15 @@ kafka:
     resources:
       requests: {cpu: 50m, memory: 96Mi}
       limits: {cpu: 750m, memory: 384Mi}
+  autoscaling:
+    enabled: false
+    minReplicas: 1
+    maxReplicas: 3
+    lagThreshold: 10
+    pollingInterval: 15
+    cooldownPeriod: 300
+    scaleDownStabilization: 180
+    operatorNamespace: keda
   producer:
     enabled: false
     schedule: "27 2 * * *"

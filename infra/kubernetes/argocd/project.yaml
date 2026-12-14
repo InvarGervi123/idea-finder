@@ -18,6 +18,7 @@ spec:
     - {group: "", kind: PersistentVolumeClaim}
     - {group: "", kind: ConfigMap}
     - {group: apps, kind: Deployment}
+    - {group: keda.sh, kind: ScaledObject}
     - {group: networking.k8s.io, kind: NetworkPolicy}
     - {group: apps, kind: StatefulSet}
     - {group: batch, kind: CronJob}

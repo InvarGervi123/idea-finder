@@ -101,6 +101,8 @@ worker readiness and its metrics endpoint. To run collection immediately,
 create a Job from the producer CronJob using
 `kubectl -n idea-finder create job --from=cronjob/idea-kafka-producer NAME`.
 
+For lag-based worker scaling with KEDA, use the [autoscaling profile](../kubernetes/autoscaling/README.md).
+
 ## Configuration and monitoring
 
 Set `IDEA_KAFKA_TOPIC`, `IDEA_KAFKA_DLQ`, `IDEA_KAFKA_GROUP`,

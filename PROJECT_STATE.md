@@ -330,3 +330,26 @@
   mypy and actionlint passed. Full regression runs in GitHub Actions.
 - Live Argo CD sync, Kubernetes log collection, retention expiry and storage
   saturation remain unverified.
+
+## Event-driven autoscaling
+
+- `feature/event-driven-autoscaling` extends centralized logging at `9b61075`.
+  The opt-in KEDA profile scales the PostgreSQL-backed Kafka workers from zero
+  to three by default. Helm and Kustomize render the ScaledObject, and Argo CD
+  permits it through the scoped AppProject. The worker's existing offset and
+  receipt logic is unchanged.
+- The [autoscaling runbook](infra/kubernetes/autoscaling/README.md) covers
+  pinned KEDA installation, replica bounds, cooldown, monitoring, migration
+  and the single-broker plaintext deployment limitations.
+- Helm lint, Kustomize, Conftest, four invalid-setting cases, restricted Kind
+  server dry-run, Argo CD manifest server dry-run and the targeted GitOps
+  promotion test passed. Real Prometheus and Grafana checks and the isolated
+  PostSync job passed. Full regression runs in GitHub Actions.
+- Existing Kind with real KEDA 2.18.3, Kafka 4.1.2 and PostgreSQL 17.9 reached
+  three ready workers while processing 180 records and returned to zero.
+  Using a delayed demo analyzer and shortened test intervals, the first
+  drain committed offset 60 on each partition. Replaying all records woke
+  the workers and committed offset 120 on each partition before scaling
+  back to zero. PostgreSQL retained exactly 180 receipts and 180 results.
+- Live Argo CD reconciliation and production inference are outside the local
+  drill.
