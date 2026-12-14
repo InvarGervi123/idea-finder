@@ -218,12 +218,24 @@ class Store:
                 conn.close()
 
     @span("ingest.record")
-    def record(self, post: Post | ValidatedPost, analyzer: Analyzer) -> str:
+    def record(
+        self, post: Post | ValidatedPost, analyzer: Analyzer, *, event_id: str | None = None
+    ) -> str:
         if self.postgres is not None:
             with self.postgres.connect() as conn:
-                # Both external IDs and URLs must deduplicate across processes.
-                conn.lock("ingest", analyzer.name)
+                if event_id is not None:
+                    receipt = conn.execute(
+                        "INSERT INTO stream_receipts VALUES (?, ?) ON CONFLICT DO NOTHING",
+                        (analyzer.name, event_id),
+                    )
+                    if not receipt.rowcount:
+                        return "replayed"
+                # Lock both identities in consistent order across all ingestion paths.
+                conn.lock("result-id", json.dumps([analyzer.name, post.source, post.external_id]))
+                conn.lock("result-url", json.dumps([analyzer.name, str(post.url)]))
                 return self._record(post, analyzer, conn)
+        if event_id is not None:
+            raise ValueError("Streaming analysis requires PostgreSQL.")
         # Coordinate ingestion across processes without holding the SQLite writer lock.
         lock_path = self.path.resolve().with_suffix(self.path.suffix + ".ingest.lock")
         with closing(sqlite3.connect(lock_path, timeout=130)) as lock, lock:

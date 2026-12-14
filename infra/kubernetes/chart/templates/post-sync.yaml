@@ -35,6 +35,7 @@ spec:
           env:
             - {name: RELEASE_NAME, value: {{ .Release.Name | quote }}}
             - {name: VERIFY_OLLAMA, value: {{ .Values.ollama.enabled | quote }}}
+            - {name: VERIFY_KAFKA, value: {{ .Values.kafka.enabled | quote }}}
             - {name: VERIFY_POSTGRESQL, value: {{ .Values.postgresql.enabled | quote }}}
             - {name: VERIFY_MONITORING, value: {{ .Values.monitoring.enabled | quote }}}
           resources:
@@ -72,6 +73,13 @@ spec:
       ports:
         - {port: 53, protocol: UDP}
         - {port: 53, protocol: TCP}
+    {{- if .Values.kafka.enabled }}
+    - to:
+        - podSelector:
+            matchLabels:
+              {{- include "idea.selector" (dict "root" . "component" "kafka-worker") | nindent 14 }}
+      ports: [{port: 8081, protocol: TCP}]
+    {{- end }}
     {{- range $name, $component := include "idea.components" . | fromYaml }}
     - to:
         - podSelector:

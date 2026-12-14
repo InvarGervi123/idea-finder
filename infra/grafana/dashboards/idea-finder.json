@@ -740,6 +740,69 @@
           "expr": "idea_finder_data_quality_readable and on(job, instance) idea_finder_postgresql_pool_limit"
         }
       ]
+    },
+    {
+      "id": 23,
+      "title": "Kafka worker outcomes",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 96,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (outcome) (rate(idea_finder_kafka_events_total[5m]))",
+          "legendFormat": "{{outcome}}"
+        }
+      ]
+    },
+    {
+      "id": 24,
+      "title": "Kafka worker availability",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 96,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(idea_finder_kafka_ready)",
+          "legendFormat": "Ready workers"
+        },
+        {
+          "refId": "B",
+          "expr": "count(up{job=\"idea-finder-kafka\"})",
+          "legendFormat": "Scrape targets"
+        }
+      ]
     }
   ]
 }

@@ -102,6 +102,13 @@ class Postgres:
                 .replace(" INTEGER", " BIGINT")
                 for statement in schema
             ),
+            (
+                """CREATE TABLE stream_receipts (
+                    provider TEXT NOT NULL,
+                    event_id TEXT NOT NULL,
+                    PRIMARY KEY (provider, event_id)
+                )""",
+            ),
         )
         with self.connect(timeout=10) as db:
             db.lock("schema", "public")

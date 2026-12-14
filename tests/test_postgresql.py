@@ -34,7 +34,10 @@ def test_postgresql_transactions(tmp_path: Path) -> None:
     assert first.postgres and second.postgres
     try:
         with first.connect() as conn:
-            assert list(conn.execute("SELECT version FROM schema_migrations")) == [{"version": 1}]
+            assert list(conn.execute("SELECT version FROM schema_migrations ORDER BY version")) == [
+                {"version": 1},
+                {"version": 2},
+            ]
             assert conn.execute(
                 "SELECT rolsuper FROM pg_roles WHERE rolname=current_user"
             ).fetchone() == {"rolsuper": False}
@@ -52,6 +55,8 @@ def test_postgresql_transactions(tmp_path: Path) -> None:
         assert first.record(post.model_copy(update={"likes": 10}), DemoAnalyzer()) == "skipped"
         assert second.results()[0]["likes"] == 10
         assert ingest(SampleSource(), DemoAnalyzer(), first, 10)["relevant"] == 2
+        assert first.record(post, DemoAnalyzer(), event_id="0" * 64) == "skipped"
+        assert second.record(post, DemoAnalyzer(), event_id="0" * 64) == "replayed"
 
         evidence = Evidence(
             key="test",

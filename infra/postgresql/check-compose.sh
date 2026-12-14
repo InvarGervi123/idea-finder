@@ -60,7 +60,7 @@ with (
 ):
     for table in (
         "results", "snapshots", "evidence", "data_quality_batches",
-        "validated_posts", "schema_migrations", "data_quality_batches_sequence_seq",
+        "validated_posts", "stream_receipts", "schema_migrations", "data_quality_batches_sequence_seq",
     ):
         columns = sql.SQL("last_value, is_called" if table.endswith("_seq") else "*")
         order = sql.SQL("1" if table == "schema_migrations" else "1, 2")

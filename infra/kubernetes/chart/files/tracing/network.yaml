@@ -31,6 +31,9 @@ spec:
             matchLabels:
               app.kubernetes.io/name: idea-finder
               app.kubernetes.io/component: app
+        - podSelector:
+            matchExpressions:
+              - {key: idea-finder.io/kafka-traced, operator: Exists}
       ports:
         - {port: 4318, protocol: TCP}
   egress:

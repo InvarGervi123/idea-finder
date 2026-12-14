@@ -10,6 +10,7 @@ requires-python = ">=3.11"
 license = "MIT"
 license-files = ["LICENSE"]
 dependencies = [
+    "confluent-kafka==2.13.2",
     "flask>=3.1,<4",
     "httpx>=0.28,<1",
     "openai>=1.75,<3",
@@ -18,6 +19,7 @@ dependencies = [
     "opentelemetry-exporter-otlp-proto-http==1.39.1",
     "psycopg[binary]==3.3.3",
     "psycopg-pool==3.3.0",
+    "prometheus-client>=0.21,<1",
     "pydantic>=2.10,<3",
     "python-dotenv>=1,<2",
     "tzdata>=2025.1",
@@ -25,10 +27,11 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["municipal-idea-finder[production]", "pytest>=8,<10", "ruff>=0.11,<1", "mypy>=1.15,<3"]
-production = ["gunicorn>=23,<27", "prometheus-client>=0.21,<1"]
+production = ["gunicorn>=23,<27"]
 
 [project.scripts]
 idea-finder = "idea_finder.cli:main"
+idea-finder-stream = "idea_finder.stream_cli:main"
 
 [tool.setuptools.package-data]
 idea_finder = ["templates/*.html", "static/*.css", "scrapers/*.json"]

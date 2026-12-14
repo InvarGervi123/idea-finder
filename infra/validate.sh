@@ -60,3 +60,7 @@ bash -n infra/postgresql/check-compose.sh
 bash -n infra/postgresql/check-kubernetes.sh
 sh -n infra/kubernetes/chart/files/postgresql/10-idea-finder.sh
 sh -n infra/kubernetes/chart/files/postgresql/archive.sh
+docker compose --env-file .env.example -f compose.yaml -f compose.postgresql.yaml \
+  -f compose.kafka.yaml -f compose.tracing.yaml --profile kafka-ops --profile monitoring config --quiet
+bash -n infra/kafka/check-compose.sh
+sh -n infra/kubernetes/chart/files/kafka/broker.sh

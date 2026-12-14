@@ -73,3 +73,32 @@ postgresql:
     resources:
       requests: {cpu: 50m, memory: 64Mi}
       limits: {cpu: 500m, memory: 256Mi}
+
+kafka:
+  enabled: false
+  image: apache/kafka:4.1.2@sha256:5cc2a2fd93fa2687b44015eee04fb2c3edd9e526bd64bf8bec5ff1e268772e0e
+  clusterID: MkU3OEVBNTcwNTJENDM2Qk
+  storage: {size: 8Gi, storageClassName: null, existingClaim: ""}
+  resources:
+    requests: {cpu: 250m, memory: 640Mi}
+    limits: {cpu: "1.5", memory: 896Mi}
+  topic: idea.posts.v1
+  deadLetter: idea.posts.dlq.v1
+  group: idea-analysis-v1
+  partitions: 3
+  attempts: 3
+  worker:
+    replicas: 2
+    provider: ollama
+    existingSecret: ""
+    resources:
+      requests: {cpu: 50m, memory: 96Mi}
+      limits: {cpu: 750m, memory: 384Mi}
+  producer:
+    enabled: false
+    schedule: "27 2 * * *"
+    source: sample
+    existingSecret: ""
+  # NetworkPolicyPeer lists for externally hosted source and AI APIs.
+  producerHTTPSPeers: []
+  workerHTTPSPeers: []

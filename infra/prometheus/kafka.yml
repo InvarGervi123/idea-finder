@@ -1,0 +1,12 @@
+global:
+  scrape_interval: 15s
+scrape_configs:
+  - job_name: idea-finder
+    static_configs:
+      - targets: [app:8000]
+  - job_name: idea-finder-kafka
+    dns_sd_configs:
+      - names: [kafka-worker]
+        type: A
+        port: 8081
+        refresh_interval: 15s

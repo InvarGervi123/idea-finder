@@ -18,7 +18,10 @@ def read(host: str, port: int, path: str) -> bytes:
 
 def check_monitoring() -> None:
     deadline = monotonic() + 65
-    query = urlencode({"query": 'up{job="idea-finder"}'})
+    expression = 'up{job="idea-finder"}'
+    if os.environ.get("VERIFY_KAFKA") == "true":
+        expression += ' and on() (idea_finder_kafka_ready{job="idea-finder-kafka"} == 1)'
+    query = urlencode({"query": expression})
     while monotonic() < deadline:
         try:
             signal = json.loads(read("prometheus", 9090, f"/api/v1/query?{query}"))
@@ -28,7 +31,7 @@ def check_monitoring() -> None:
             pass
         sleep(2)
     else:
-        raise RuntimeError("Prometheus never observed a successful dashboard scrape")
+        raise RuntimeError("Prometheus never observed the expected application and worker scrapes")
     assert json.loads(read("grafana", 3000, "/api/health"))["database"] == "ok"
     try:
         read("grafana", 3000, "/api/dashboards/uid/idea-finder")
@@ -48,6 +51,9 @@ def main() -> None:
     if os.environ.get("VERIFY_POSTGRESQL") == "true":
         assert b"idea_finder_postgresql_pool_limit" in metrics
         assert b"idea_finder_data_quality_readable 1.0" in metrics
+    if os.environ.get("VERIFY_KAFKA") == "true":
+        assert json.loads(read("kafka-worker", 8081, "/readyz"))["status"] == "ok"
+        assert b"idea_finder_kafka_ready 1.0" in read("kafka-worker", 8081, "/metrics")
     if os.environ["VERIFY_OLLAMA"] == "true":
         assert isinstance(json.loads(read("ollama", 11434, "/api/tags"))["models"], list)
     if os.environ["VERIFY_MONITORING"] == "true":

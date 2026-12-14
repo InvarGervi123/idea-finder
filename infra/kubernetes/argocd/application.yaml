@@ -7,7 +7,7 @@ spec:
   project: idea-finder
   source:
     repoURL: https://github.com/OpenTechIL/idea-finder.git
-    targetRevision: feature/postgresql-infrastructure
+    targetRevision: feature/kafka-event-streaming
     path: infra/kubernetes/chart
     helm:
       valuesObject:
@@ -15,6 +15,8 @@ spec:
           # Replace with a registry digest before syncing.
           image: registry.example.com/idea-finder:replace-me
         postgresql:
+          enabled: true
+        kafka:
           enabled: true
         delivery:
           postSync: true

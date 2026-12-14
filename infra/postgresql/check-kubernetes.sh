@@ -8,6 +8,13 @@ name="idea-pg-${scratch##*.}"
 name=${name,,}
 chart=infra/kubernetes/chart
 app_image=${IDEA_FINDER_IMAGE:-idea-finder:local}
+kafka=${IDEA_KAFKA_CHECK:-false}
+profile=infra/kubernetes/profiles/postgresql.yaml
+overlay=infra/kubernetes
+if [[ "$kafka" == true ]]; then
+  profile=infra/kubernetes/profiles/kafka.yaml
+  overlay=infra/kubernetes/kafka
+fi
 kube=(kubectl --context "$context" --request-timeout=20s)
 app=("${kube[@]}" -n "$name")
 argo=("${kube[@]}" -n argocd)
@@ -36,8 +43,8 @@ done
   --from-file="admin-password=$scratch/admin" --from-file="app-password=$scratch/app"
 "${app[@]}" create secret generic idea-finder-grafana-admin --from-file="admin-password=$scratch/grafana"
 
-helm lint "$chart" --strict -f infra/kubernetes/profiles/postgresql.yaml
-kubectl kustomize infra/kubernetes --enable-helm > "$scratch/kustomize.yaml"
+helm lint "$chart" --strict -f "$profile"
+kubectl kustomize "$overlay" --enable-helm --load-restrictor LoadRestrictionsNone > "$scratch/kustomize.yaml"
 "${app[@]}" apply --dry-run=server --validate=strict -f "$scratch/kustomize.yaml" >/dev/null
 
 # Publish a Git snapshot over the existing drill's in-cluster Git fixture.
@@ -77,6 +84,12 @@ spec:
         tracing:
           enabled: true
           sampleRatio: "1"
+        kafka:
+          enabled: $kafka
+          worker:
+            provider: demo
+          producer:
+            enabled: $kafka
         ollama:
           enabled: false
         delivery:
@@ -98,9 +111,46 @@ assert state["health"]["status"] == "Healthy"
 assert any(row.get("hookPhase") == "Succeeded" and row.get("hookType") == "PostSync"
            for row in state["operationState"]["syncResult"]["resources"])
 ' "$revision"
-echo "Argo CD synced PostgreSQL and passed PostSync at fixture revision $revision"
+echo "Argo CD synced the Helm release and passed PostSync at fixture revision $revision"
 
-"${app[@]}" exec "deployment/$name-app" -- idea-finder ingest --provider demo
+if [[ "$kafka" == true ]]; then
+  "${app[@]}" create job "$name-producer-check" --from="cronjob/$name-kafka-producer"
+  kubectl --context "$context" -n "$name" wait "job/$name-producer-check" \
+    --for=condition=Complete --timeout=75s
+  "${app[@]}" exec -i "deployment/$name-kafka-worker" -- python - <<'PYKAFKA'
+from confluent_kafka import Consumer
+from idea_finder.streaming import Settings
+
+settings = Settings.from_env()
+reader = Consumer({
+    **settings.config(), "group.id": "kubernetes-verify", "auto.offset.reset": "earliest",
+    "enable.auto.commit": False,
+})
+try:
+    reader.subscribe([settings.topic])
+    messages = reader.consume(4, timeout=20)
+    assert len(messages) == 4 and all(message.error() is None for message in messages)
+finally:
+    reader.close()
+PYKAFKA
+  "${app[@]}" exec "deployment/$name-app" -- python -c '
+import os
+from pathlib import Path
+
+from idea_finder.storage import Store
+
+with Store.configured(Path(os.environ["IDEA_FINDER_DB"])).connect() as db:
+    assert db.execute("SELECT count(*) AS n FROM stream_receipts").fetchone()["n"] == 4
+'
+  claim=$("${app[@]}" get pvc "$name-kafka" -o jsonpath='{.metadata.uid}')
+  "${app[@]}" delete pod "$name-kafka-0" --timeout=60s
+  kubectl --context "$context" -n "$name" rollout status "statefulset/$name-kafka" --timeout=100s
+  "${app[@]}" exec "deployment/$name-kafka-worker" -- idea-finder-stream topics
+  [[ $("${app[@]}" get pvc "$name-kafka" -o jsonpath='{.metadata.uid}') == "$claim" ]]
+  echo "Kafka producer Job, worker receipts and broker PVC replacement passed"
+else
+  "${app[@]}" exec "deployment/$name-app" -- idea-finder ingest --provider demo
+fi
 "${app[@]}" exec "deployment/$name-app" -- idea-finder export > "$scratch/before.json"
 "${app[@]}" create job "$name-backup-check" --from="cronjob/$name-postgresql-backup"
 kubectl --context "$context" -n "$name" wait "job/$name-backup-check" --for=condition=Complete --timeout=75s

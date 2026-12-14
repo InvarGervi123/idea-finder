@@ -204,3 +204,17 @@
 - See the [operations guide](infra/postgresql/README.md) and
   [results](reports/postgresql-infrastructure.md). Deployment-specific TLS,
   off-host archive storage and production recovery objectives remain open.
+
+## Kafka event streaming
+
+- `feature/kafka-event-streaming` extends PostgreSQL infrastructure at
+  `363f18f`. It adds opt-in Apache Kafka KRaft, independent collection and
+  consumer groups, and a PostgreSQL receipt migration for idempotent replay.
+- Local real-broker drills exercised parallel partition consumption, replay,
+  the database-commit/offset-commit crash window, dead letters, trace
+  propagation, and broker replacement. PostgreSQL and Kind/Argo checks
+  exercised persistent claims and recovery.
+- See the [operations guide](infra/kafka/README.md) and
+  [verification report](reports/kafka-event-streaming.md). The bundled
+  single-node broker uses private plaintext transport. Multi-broker failover,
+  encrypted production transport and real provider workloads remain open.

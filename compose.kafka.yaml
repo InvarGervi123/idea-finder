@@ -1,0 +1,109 @@
+# Combine with compose.yaml and compose.postgresql.yaml.
+x-stream: &stream
+  image: ${IDEA_FINDER_IMAGE:-idea-finder:local}
+  entrypoint: [idea-finder-stream]
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  tmpfs: ["/tmp:rw,noexec,nosuid,nodev,mode=1777"]
+  mem_limit: 384m
+  cpus: 0.75
+  healthcheck:
+    disable: true
+
+x-kafka-client: &kafka-client
+  IDEA_KAFKA_BROKERS: kafka:9092
+  IDEA_KAFKA_TOPIC: ${IDEA_KAFKA_TOPIC:-idea.posts.v1}
+  IDEA_KAFKA_DLQ: ${IDEA_KAFKA_DLQ:-idea.posts.dlq.v1}
+  IDEA_KAFKA_GROUP: ${IDEA_KAFKA_GROUP:-idea-analysis-v1}
+  IDEA_KAFKA_PARTITIONS: ${IDEA_KAFKA_PARTITIONS:-3}
+  IDEA_KAFKA_ATTEMPTS: ${IDEA_KAFKA_ATTEMPTS:-3}
+  OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: ${IDEA_KAFKA_OTLP_ENDPOINT:-}
+  IDEA_FINDER_TRACE_SAMPLE_RATIO: ${IDEA_FINDER_TRACE_SAMPLE_RATIO:-0.05}
+
+services:
+  kafka:
+    image: apache/kafka:4.1.2@sha256:5cc2a2fd93fa2687b44015eee04fb2c3edd9e526bd64bf8bec5ff1e268772e0e
+    user: "1000:1000"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs: ["/tmp:rw,nosuid,nodev,mode=1777"]
+    mem_limit: 896m
+    cpus: 1.5
+    pids_limit: 256
+    entrypoint: [sh, /ops/broker.sh]
+    environment:
+      KAFKA_CLUSTER_ID: ${IDEA_KAFKA_CLUSTER_ID:-MkU3OEVBNTcwNTJENDM2Qk}
+      KAFKA_ADVERTISED_HOST: kafka
+      KAFKA_HEAP_OPTS: "-Xms256m -Xmx384m"
+      JAVA_TOOL_OPTIONS: "-XX:ActiveProcessorCount=2"
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+      - ./infra/kubernetes/chart/files/kafka/broker.sh:/ops/broker.sh:ro
+    networks: [events]
+    healthcheck:
+      test: [CMD-SHELL, "KAFKA_HEAP_OPTS='-Xmx96m' timeout 5 /opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 >/dev/null"]
+      interval: 12s
+      timeout: 6s
+      retries: 8
+      start_period: 15s
+    restart: unless-stopped
+
+  kafka-topics:
+    <<: *stream
+    command: [topics]
+    environment: *kafka-client
+    networks: [events]
+    depends_on:
+      kafka:
+        condition: service_healthy
+
+  kafka-producer:
+    <<: *stream
+    profiles: [kafka-ops]
+    command: [produce]
+    environment: *kafka-client
+    networks: [default, events, trace-ingest]
+    depends_on:
+      kafka-topics:
+        condition: service_completed_successfully
+
+  kafka-worker:
+    <<: *stream
+    restart: unless-stopped
+    stop_grace_period: 120s
+    command: [consume, --provider, "${IDEA_KAFKA_PROVIDER:-ollama}"]
+    environment:
+      <<: *kafka-client
+      IDEA_FINDER_DB_BACKEND: postgresql
+      IDEA_FINDER_PG_DSN: "host=postgres dbname=ideas user=idea_app sslmode=disable"
+      IDEA_FINDER_PG_PASSWORD_FILE: /run/secrets/postgres_app
+      OLLAMA_BASE_URL: ${IDEA_FINDER_OLLAMA_URL:-http://ollama:11434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:3b}
+    secrets: [postgres_app]
+    networks: [default, database, events, trace-ingest]
+    healthcheck:
+      disable: false
+      test: [CMD, python, -c, "from urllib.request import urlopen; urlopen('http://127.0.0.1:8081/readyz', timeout=2).close()"]
+      interval: 5s
+      timeout: 3s
+      retries: 8
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka-topics:
+        condition: service_completed_successfully
+
+  prometheus:
+    volumes:
+      - ./infra/prometheus/kafka.yml:/etc/prometheus/prometheus.yml:ro
+
+networks:
+  events:
+    internal: true
+  trace-ingest:
+    internal: true
+
+volumes:
+  kafka-data:

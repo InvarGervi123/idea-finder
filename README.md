@@ -206,6 +206,7 @@ local security checks, and structured classification results.
 The [Kubernetes deployment guide](infra/kubernetes/README.md) covers Helm and Argo CD.
 The [distributed tracing guide](infra/tracing/README.md) covers OTLP, Jaeger and smoke tests.
 The [PostgreSQL operations guide](infra/postgresql/README.md) covers the optional backend, migrations, deployment, monitoring and recovery.
+The [Kafka streaming guide](infra/kafka/README.md) covers asynchronous analysis, Kafka deployment and recovery.
 See the [Kind verification report](reports/kubernetes-gitops.md) for observed rollout
 and recovery behavior.
 
