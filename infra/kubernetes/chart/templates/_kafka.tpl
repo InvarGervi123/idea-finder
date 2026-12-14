@@ -29,6 +29,8 @@ capabilities: {drop: [ALL]}
 {{- define "idea.kafkaJob" -}}
 {{- $root := .root }}
 {{- $producer := eq .component "kafka-producer" }}
+{{- $vault := and $producer (index $root.Values.vault.mappings .component) }}
+{{- $file := and $producer $root.Values.kafka.producer.existingSecret }}
 metadata:
   labels:
     {{- include "idea.selector" . | nindent 4 }}
@@ -37,7 +39,7 @@ metadata:
     idea-finder.io/kafka-traced: {{ $root.Release.Name }}
     {{- end }}
 spec:
-  serviceAccountName: {{ $root.Release.Name }}
+  serviceAccountName: {{ if $vault }}{{ include "idea.vaultAccount" . }}{{ else }}{{ $root.Release.Name }}{{ end }}
   automountServiceAccountToken: false
   enableServiceLinks: false
   restartPolicy: Never
@@ -59,16 +61,31 @@ spec:
         limits: {cpu: 500m, memory: 192Mi}
       env:
         {{- include "idea.kafkaEnv" $root | nindent 8 }}
-        {{- if and $producer $root.Values.kafka.producer.existingSecret }}
+        {{- if $vault }}
+        {{- include "idea.vaultEnv" . | nindent 8 }}
+        {{- end }}
+        {{- if $file }}
         - {name: NYC_OPEN_DATA_APP_TOKEN_FILE, value: /run/stream-secret/nyc_open_data_token}
+        {{- end }}
+    {{- if or $vault $file }}
       volumeMounts:
+        {{- if $vault }}
+        {{- include "idea.vaultMounts" . | nindent 8 }}
+        {{- end }}
+        {{- if $file }}
         - {name: credentials, mountPath: /run/stream-secret, readOnly: true}
+        {{- end }}
   volumes:
+    {{- if $vault }}
+    {{- include "idea.vaultVolumes" . | nindent 4 }}
+    {{- end }}
+    {{- if $file }}
     - name: credentials
       secret:
         secretName: {{ $root.Values.kafka.producer.existingSecret }}
         defaultMode: 0440
         items:
           - {key: nyc_open_data_token, path: nyc_open_data_token}
-        {{- end }}
+    {{- end }}
+    {{- end }}
 {{- end }}

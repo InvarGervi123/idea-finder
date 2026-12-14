@@ -215,6 +215,8 @@ local security checks, and structured classification results.
 The [Kubernetes deployment guide](infra/kubernetes/README.md) covers Helm and Argo CD.
 The [distributed tracing guide](infra/tracing/README.md) covers OTLP, Jaeger and smoke tests.
 The [PostgreSQL operations guide](infra/postgresql/README.md) covers the optional backend, migrations, deployment, monitoring and recovery.
+
+The [Vault operations guide](infra/vault/README.md) covers opt-in secrets, deployment profiles, rotation and recovery.
 The [Kafka streaming guide](infra/kafka/README.md) covers asynchronous analysis, Kafka deployment and recovery.
 The [Terraform bootstrap guide](infra/terraform/README.md) covers local platform provisioning and separate development and staging state.
 The [LocalStack guide](infra/localstack/README.md) covers opt-in local S3 backup and report storage, SQS events and IAM configuration.

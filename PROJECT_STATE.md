@@ -293,3 +293,21 @@
 - The initial hosted run could not load the exception data because the
   repository-wide `data/` ignore rule excluded it. The exception registry
   is now tracked through a file-specific override.
+
+## Secrets management
+
+- `feature/secrets-management` extends `feature/policy-as-code` at `e99105c`.
+  Vault KV v2 is opt-in for provider credentials and the PostgreSQL app
+  password. Compose uses scoped renewable file tokens. Kubernetes uses
+  separate workload identities, projected JWTs and short-lived batch tokens.
+- Real TLS Vault 1.21.4 checks passed for authorized and denied KV operations,
+  versioned CAS rotation, token renewal and replacement, certificate rejection,
+  a sealed-server failure and log redaction. Existing Kind TokenReview accepted
+  the scoped service account and audience and rejected mismatches. A disposable
+  PostgreSQL 17.9 instance accepted fresh Vault-backed pools before and after
+  rotation and rejected the former password.
+- Compose renders, Helm lint, Kustomize, Conftest, Ruff, mypy and actionlint
+  passed. Full regression runs in GitHub Actions.
+- See the [Vault runbook](infra/vault/README.md) for provisioning, unseal,
+  rotation and recovery. Production Raft recovery and live Argo CD sync
+  remain untested. PostgreSQL bootstrap and archives use operator-managed files.

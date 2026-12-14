@@ -1,0 +1,17 @@
+# Add after compose.yaml and any PostgreSQL or file-secret overlays.
+services:
+  app:
+    environment:
+      IDEA_VAULT_ADDR: ${IDEA_VAULT_ADDR:?Set the HTTPS Vault address}
+      IDEA_VAULT_TOKEN_FILE: /run/idea-vault/token
+      IDEA_VAULT_CA_FILE: /run/idea-vault/ca.crt
+      OPENAI_API_KEY_VAULT: ${OPENAI_API_KEY_VAULT:-}
+      NYC_OPEN_DATA_APP_TOKEN_VAULT: ${NYC_OPEN_DATA_APP_TOKEN_VAULT:-}
+      IDEA_FINDER_PG_PASSWORD_VAULT: ${IDEA_FINDER_PG_PASSWORD_VAULT:-}
+    volumes:
+      - type: bind
+        source: ${IDEA_VAULT_CLIENT_DIR:-./secrets/vault-client}
+        target: /run/idea-vault
+        read_only: true
+        bind:
+          create_host_path: false

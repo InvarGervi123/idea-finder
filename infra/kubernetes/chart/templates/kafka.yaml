@@ -86,6 +86,9 @@ spec:
 ---
 apiVersion: v1
 kind: Service
+{{- $vaultMeta := dict "root" . "component" "kafka-worker" }}
+{{- $vault := index .Values.vault.mappings "kafka-worker" }}
+{{- $vaultPG := and $vault (hasKey $vault "IDEA_FINDER_PG_PASSWORD") }}
 metadata:
   name: {{ $name }}-worker
 spec:
@@ -112,7 +115,7 @@ spec:
         idea-finder.io/kafka-traced: {{ .Release.Name }}
         idea-finder.io/postgresql-client: {{ .Release.Name }}
     spec:
-      serviceAccountName: {{ .Release.Name }}
+      serviceAccountName: {{ if $vault }}{{ include "idea.vaultAccount" $vaultMeta }}{{ else }}{{ .Release.Name }}{{ end }}
       automountServiceAccountToken: false
       enableServiceLinks: false
       terminationGracePeriodSeconds: 120
@@ -129,9 +132,14 @@ spec:
             {{- toYaml $kafka.worker.resources | nindent 12 }}
           env:
             {{- include "idea.kafkaEnv" . | nindent 12 }}
+            {{- if $vault }}
+            {{- include "idea.vaultEnv" $vaultMeta | nindent 12 }}
+            {{- end }}
             - {name: IDEA_FINDER_DB_BACKEND, value: postgresql}
             - {name: IDEA_FINDER_PG_DSN, value: "host={{ .Release.Name }}-postgresql dbname=ideas user=idea_app sslmode=disable"}
+            {{- if not $vaultPG }}
             - {name: IDEA_FINDER_PG_PASSWORD_FILE, value: /run/pg-app/password}
+            {{- end }}
             - {name: OLLAMA_BASE_URL, value: {{ default (printf "http://%s-ollama:11434" .Release.Name) .Values.app.ollamaURL | quote }}}
             - {name: OLLAMA_MODEL, value: {{ .Values.app.model | quote }}}
             {{- if $kafka.worker.existingSecret }}
@@ -150,13 +158,23 @@ spec:
             httpGet: {path: /healthz, port: metrics}
             periodSeconds: 10
           volumeMounts:
+            {{- if $vault }}
+            {{- include "idea.vaultMounts" $vaultMeta | nindent 12 }}
+            {{- end }}
+            {{- if not $vaultPG }}
             - {name: app, mountPath: /run/pg-app, readOnly: true}
+            {{- end }}
             - {name: tmp, mountPath: /tmp}
             {{- if $kafka.worker.existingSecret }}
             - {name: credentials, mountPath: /run/stream-secret, readOnly: true}
             {{- end }}
       volumes:
+        {{- if $vault }}
+        {{- include "idea.vaultVolumes" $vaultMeta | nindent 8 }}
+        {{- end }}
+        {{- if not $vaultPG }}
         {{- include "idea.pgAppSecret" .Values.postgresql.existingSecret | nindent 8 }}
+        {{- end }}
         - name: tmp
           emptyDir: {sizeLimit: 32Mi}
         {{- if $kafka.worker.existingSecret }}

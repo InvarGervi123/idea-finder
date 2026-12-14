@@ -2,6 +2,8 @@
 {{- range $name, $component := include "idea.components" . | fromYaml }}
 {{- $values := index $root.Values $name }}
 {{- $meta := dict "root" $root "component" $name }}
+{{- $vault := and (eq $name "app") (index $root.Values.vault.mappings $name) }}
+{{- $vaultPG := and $vault (hasKey (index $root.Values.vault.mappings $name) "IDEA_FINDER_PG_PASSWORD") }}
 {{- $fullname := printf "%s-%s" $root.Release.Name $name }}
 ---
 apiVersion: apps/v1
@@ -33,7 +35,7 @@ spec:
         {{- end }}
       {{- end }}
     spec:
-      serviceAccountName: {{ $root.Release.Name }}
+      serviceAccountName: {{ if $vault }}{{ include "idea.vaultAccount" $meta }}{{ else }}{{ $root.Release.Name }}{{ end }}
       automountServiceAccountToken: false
       enableServiceLinks: false
       {{- with $root.Values.imagePullSecrets }}
@@ -76,11 +78,16 @@ spec:
             timeoutSeconds: 2
           {{- if eq $name "app" }}
           env:
+            {{- if $vault }}
+            {{- include "idea.vaultEnv" $meta | nindent 12 }}
+            {{- end }}
             - {name: IDEA_FINDER_DB, value: /var/lib/idea-finder/ideas.sqlite3}
             {{- if $root.Values.postgresql.enabled }}
             - {name: IDEA_FINDER_DB_BACKEND, value: postgresql}
             - {name: IDEA_FINDER_PG_DSN, value: "host={{ $root.Release.Name }}-postgresql dbname=ideas user=idea_app sslmode=disable"}
+            {{- if not $vaultPG }}
             - {name: IDEA_FINDER_PG_PASSWORD_FILE, value: /run/pg-app/password}
+            {{- end }}
             - {name: IDEA_FINDER_PG_POOL_SIZE, value: {{ $root.Values.postgresql.poolSize | quote }}}
             {{- end }}
             {{- if $root.Values.tracing.enabled }}
@@ -121,7 +128,10 @@ spec:
           volumeMounts:
             - {name: data, mountPath: {{ $component.path }}}
             - {name: tmp, mountPath: /tmp}
-            {{- if and (eq $name "app") $root.Values.postgresql.enabled }}
+            {{- if $vault }}
+            {{- include "idea.vaultMounts" $meta | nindent 12 }}
+            {{- end }}
+            {{- if and (eq $name "app") $root.Values.postgresql.enabled (not $vaultPG) }}
             - {name: app, mountPath: /run/pg-app, readOnly: true}
             {{- end }}
             {{- if eq $name "prometheus" }}
@@ -139,7 +149,10 @@ spec:
         - name: tmp
           emptyDir:
             sizeLimit: 128Mi
-        {{- if and (eq $name "app") $root.Values.postgresql.enabled }}
+        {{- if $vault }}
+        {{- include "idea.vaultVolumes" $meta | nindent 8 }}
+        {{- end }}
+        {{- if and (eq $name "app") $root.Values.postgresql.enabled (not $vaultPG) }}
         {{- include "idea.pgAppSecret" $root.Values.postgresql.existingSecret | nindent 8 }}
         {{- end }}
         {{- if eq $name "prometheus" }}

@@ -24,6 +24,12 @@ helm template idea infra/kubernetes/chart -f infra/kubernetes/chart/values-deliv
 
 kubectl kustomize --enable-helm infra/kubernetes > "$work/rendered/kustomize.yaml"
 kubectl kustomize --enable-helm --load-restrictor LoadRestrictionsNone infra/kubernetes/kafka > "$work/rendered/kustomize-kafka.yaml"
+kubectl kustomize --enable-helm infra/kubernetes/vault > "$work/rendered/kustomize-vault.yaml"
+helm template idea infra/kubernetes/chart -f infra/kubernetes/vault/values.yaml \
+  --set kafka.enabled=true --set kafka.producer.enabled=true \
+  --set-string 'vault.mappings.kafka-worker.IDEA_FINDER_PG_PASSWORD=idea-secrets/postgresql#value' \
+  --set-string 'vault.mappings.kafka-producer.NYC_OPEN_DATA_APP_TOKEN=idea-secrets/nyc#value' \
+  > "$work/rendered/vault-kafka.yaml"
 kubectl kustomize infra/kubernetes/chart/files/tracing > "$work/rendered/kustomize-tracing.yaml"
 
 conftest test --policy "$policy/rego" --data "$policy/data" --data "$work/context.json" \

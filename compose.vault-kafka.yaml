@@ -1,0 +1,30 @@
+# Optional. Add after the base, PostgreSQL, Kafka, and Vault Compose files.
+services:
+  kafka-worker:
+    environment:
+      IDEA_VAULT_ADDR: ${IDEA_VAULT_ADDR:?Set the HTTPS Vault address}
+      IDEA_VAULT_TOKEN_FILE: /run/idea-vault/token
+      IDEA_VAULT_CA_FILE: /run/idea-vault/ca.crt
+      OPENAI_API_KEY_VAULT: ${OPENAI_API_KEY_VAULT:-}
+      IDEA_FINDER_PG_PASSWORD_VAULT: ${IDEA_FINDER_PG_PASSWORD_VAULT:-}
+    volumes:
+      - type: bind
+        source: ${IDEA_VAULT_WORKER_DIR:-./secrets/vault-worker}
+        target: /run/idea-vault
+        read_only: true
+        bind:
+          create_host_path: false
+
+  kafka-producer:
+    environment:
+      IDEA_VAULT_ADDR: ${IDEA_VAULT_ADDR:?Set the HTTPS Vault address}
+      IDEA_VAULT_TOKEN_FILE: /run/idea-vault/token
+      IDEA_VAULT_CA_FILE: /run/idea-vault/ca.crt
+      NYC_OPEN_DATA_APP_TOKEN_VAULT: ${NYC_OPEN_DATA_APP_TOKEN_VAULT:-}
+    volumes:
+      - type: bind
+        source: ${IDEA_VAULT_PRODUCER_DIR:-./secrets/vault-producer}
+        target: /run/idea-vault
+        read_only: true
+        bind:
+          create_host_path: false

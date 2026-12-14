@@ -102,3 +102,12 @@ kafka:
   # NetworkPolicyPeer lists for externally hosted source and AI APIs.
   producerHTTPSPeers: []
   workerHTTPSPeers: []
+
+vault:
+  address: ""
+  caConfigMap: ""
+  port: 8200
+  peers: []
+  # Per workload, map secret names to mount/path#field. Each configured workload
+  # gets its own service account and Vault role named <release>-<workload>-vault.
+  mappings: {}

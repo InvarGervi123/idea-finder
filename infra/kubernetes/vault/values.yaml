@@ -1,0 +1,22 @@
+# Example for release idea and an in-cluster Vault service. Customize the endpoint,
+# peer selectors and KV paths to match the environment.
+postgresql:
+  enabled: true
+tracing:
+  enabled: true
+vault:
+  address: https://vault.vault.svc:8200
+  caConfigMap: vault-ca
+  peers:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: vault
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: vault
+          component: server
+  mappings:
+    app:
+      IDEA_FINDER_PG_PASSWORD: idea-secrets/postgresql#value
+      OPENAI_API_KEY: idea-secrets/openai#value
+      NYC_OPEN_DATA_APP_TOKEN: idea-secrets/nyc#value

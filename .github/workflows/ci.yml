@@ -24,6 +24,17 @@ jobs:
       - run: ruff check .
       - run: ruff format --check .
       - run: mypy
+      - name: Install checksum-pinned Vault for one integration test run
+        if: matrix.python == '3.13'
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL --max-time 90 \
+            https://releases.hashicorp.com/vault/1.21.4/vault_1.21.4_linux_amd64.zip \
+            -o idea-vault.zip
+          printf '%s  %s\n' 889b681990fe221b884b7932fa9c9dd0ee9811b9349554f1aa287ab63c9f3dae \
+            idea-vault.zip | sha256sum -c -
+          unzip -q idea-vault.zip vault
+          echo "IDEA_TEST_VAULT_BIN=$RUNNER_TEMP/vault" >> "$GITHUB_ENV"
       - name: Run test suite including deterministic model release and monitoring checks
         run: pytest -q
       - run: python infra/performance/benchmark.py http --concurrency 1 2 --gate

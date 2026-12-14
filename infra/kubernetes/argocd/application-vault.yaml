@@ -1,0 +1,25 @@
+# Set a built application image digest and the environment's Vault settings
+# before applying. Use this as an alternative Application source configuration.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: idea-finder
+  namespace: argocd
+spec:
+  project: idea-finder
+  source:
+    repoURL: https://github.com/OpenTechIL/idea-finder.git
+    targetRevision: feature/secrets-management
+    path: infra/kubernetes/chart
+    helm:
+      releaseName: idea-finder
+      valueFiles: [../vault/values.yaml]
+      valuesObject:
+        app:
+          image: registry.example.com/idea-finder:replace-me
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: idea-finder
+  syncPolicy:
+    syncOptions:
+      - PruneLast=true
