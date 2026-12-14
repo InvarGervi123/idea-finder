@@ -92,3 +92,10 @@ Git remote, immutable image references, managed secrets, TLS, and an enforcing
 CNI. The local promotion hook cannot protect Git from someone who administers
 its backing filesystem or edits Argo directly. Model inference quality and
 human review remain subject to the independent MLOps workflow.
+
+## Signed release images
+
+The [release runbook](../../../release/README.md) verifies the published
+image digest and creates image-only staging or rollback commits for this
+delivery workflow. Production promotion uses the same exact-revision
+PostSync gate.

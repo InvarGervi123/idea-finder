@@ -197,6 +197,9 @@ The [developer platform guide](infra/platform/README.md) covers local Compose
 development and Kind staging, including setup, deployment, health, logs, and
 SQLite backup and recovery through one CLI.
 
+The [release engineering guide](infra/release/README.md) covers versioning,
+dependency inventory, signing, and Argo CD staging and rollback.
+
 ## Production operations
 
 Use the [operations guide](infra/OPERATIONS.md) for Docker Compose with Ollama, Prometheus and

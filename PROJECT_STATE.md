@@ -262,3 +262,19 @@
 - Verified 10 targeted CLI tests, Ruff and the development doctor against
   the local Docker daemon. Live platform deploy and recovery were not run
   locally. Full regressions are delegated to the existing GitHub Actions workflow.
+
+## Release engineering
+
+- `feature/release-engineering` extends `feature/platform-engineering` at
+  `80980db`. The [release runbook](infra/release/README.md) covers SemVer,
+  automated notes and changelog, packaging, signing, and Argo CD delivery.
+- The local unsigned `0.1.0` dry run built the wheel, sdist and amd64 container
+  from the platform source snapshot. Package and runtime versions, container
+  HTTP health, the 133-component Trivy SBOM, provenance and eight SHA-256
+  entries passed validation.
+- Eight targeted cases passed for version planning, exact tag validation,
+  tampering, staging signature rejection and rollback in an isolated Git
+  fixture. Ruff, Bash syntax, actionlint and Helm chart lint passed.
+- Full regression is delegated to GitHub Actions. Publication and real keyless
+  signing were outside the dry run. No release, Git tag, registry upload or
+  live Argo deployment was used in verification.

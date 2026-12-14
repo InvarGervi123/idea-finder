@@ -1,0 +1,95 @@
+name: Release engineering
+on:
+  push:
+    branches: ['**']
+    paths:
+      - '.github/workflows/release.yml'
+      - 'infra/release/**'
+      - 'tests/test_release_engineering.py'
+      - 'pyproject.toml'
+      - 'Dockerfile'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing vMAJOR.MINOR.PATCH tag at main HEAD. Leave blank for a dry run.'
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+env:
+  PYTHON_VERSION: '3.13'
+
+jobs:
+  dry-run:
+    if: toJSON(github.event.repository.private) == 'false' && (github.event_name == 'push' || inputs.tag == '')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - run: echo "RELEASE_DIR=$RUNNER_TEMP/idea-release" >> "$GITHUB_ENV"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: infra/release/requirements.txt
+      - run: python -m pip install -r infra/release/requirements.txt
+      - name: Build and verify a release without publication
+        run: |
+          python infra/release/release.py plan "$RELEASE_DIR"
+          image=$(infra/release/build.sh "$RELEASE_DIR")
+          python infra/release/release.py attest "$RELEASE_DIR" "$image" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          python infra/release/release.py validate "$RELEASE_DIR"
+          cat "$RELEASE_DIR/release-notes.md" >> "$GITHUB_STEP_SUMMARY"
+
+  publish:
+    if: >-
+      github.event_name == 'workflow_dispatch' && inputs.tag != '' &&
+      github.repository == 'OpenTechIL/idea-finder' && toJSON(github.event.repository.private) == 'false' &&
+      github.ref == 'refs/heads/main' && github.ref_protected
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    concurrency:
+      group: publish-release
+      cancel-in-progress: false
+    permissions:
+      actions: read
+      contents: write
+      packages: write
+      id-token: write
+    env:
+      TAG: ${{ inputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+      REGISTRY_IMAGE: ghcr.io/opentechil/idea-finder
+      SIGNER: https://github.com/OpenTechIL/idea-finder/.github/workflows/release.yml@refs/heads/main
+    steps:
+      - run: echo "RELEASE_DIR=$RUNNER_TEMP/idea-release" >> "$GITHUB_ENV"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: infra/release/requirements.txt
+      - name: Require the exact release tag and successful regression CI
+        run: |
+          python infra/release/release.py plan "$RELEASE_DIR" --tag "$TAG"
+          gh run list --workflow ci.yml --branch main --commit "$GITHUB_SHA" --event push \
+            --json conclusion --jq '.[0].conclusion' | grep -qx success
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases" | \
+            jq -es --arg tag "$TAG" 'all(.[][]; .tag_name != $tag)'
+      - run: python -m pip install -r infra/release/requirements.txt
+      - name: Build and validate before publication
+        run: |
+          image=$(infra/release/build.sh "$RELEASE_DIR")
+          python infra/release/release.py attest "$RELEASE_DIR" "$image" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          python infra/release/release.py validate "$RELEASE_DIR"
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - name: Sign the image digest and artifact provenance, then publish
+        run: infra/release/publish.sh
