@@ -46,6 +46,38 @@ jobs:
           python-version: '3.13'
       - run: python -m pip install 'ansible-core>=2.19,<2.22'
       - run: infra/validate.sh
+      - name: Install pinned Kubernetes verification tools
+        env:
+          TOOL_BIN: ${{ runner.temp }}/idea-kubernetes-bin
+        run: |
+          mkdir -p "$TOOL_BIN"
+          curl -fsSL --max-time 90 https://get.helm.sh/helm-v3.21.1-linux-amd64.tar.gz -o "$TOOL_BIN/helm.tar.gz"
+          curl -fsSL --max-time 90 https://github.com/kubernetes-sigs/kind/releases/download/v0.31.0/kind-linux-amd64 -o "$TOOL_BIN/kind"
+          curl -fsSL --max-time 90 https://dl.k8s.io/release/v1.35.0/bin/linux/amd64/kubectl -o "$TOOL_BIN/kubectl"
+          cd "$TOOL_BIN"
+          sha256sum -c <<'CHECKSUMS'
+          a349c62d6ab2d5d11f044fc0d3afa6deed7d27cc7d5c351f536b169d9fc2cc1a  helm.tar.gz
+          eb244cbafcc157dff60cf68693c14c9a75c4e6e6fedaf9cd71c58117cb93e3fa  kind
+          a2e984a18a0c063279d692533031c1eff93a262afcc0afdc517375432d060989  kubectl
+          CHECKSUMS
+          tar -xzf helm.tar.gz --strip-components=1 linux-amd64/helm
+          chmod +x kind kubectl
+          echo "$TOOL_BIN" >> "$GITHUB_PATH"
+      - name: Install pinned Conftest
+        env:
+          POLICY_BIN: ${{ runner.temp }}/idea-policy-bin
+        run: |
+          mkdir -p "$POLICY_BIN"
+          cd "$POLICY_BIN"
+          curl -fsSL --max-time 90 \
+            https://github.com/open-policy-agent/conftest/releases/download/v0.62.0/conftest_0.62.0_Linux_x86_64.tar.gz \
+            -o conftest.tar.gz
+          printf '%s  %s\n' 284231908e4cf66d156e5577c3eee2f67d9f2edf2521fa2309e0df1969f871e5 \
+            conftest.tar.gz | sha256sum -c -
+          tar -xzf conftest.tar.gz conftest
+          echo "$POLICY_BIN" >> "$GITHUB_PATH"
+      - name: Enforce infrastructure policy
+        run: infra/policy/check.sh
       - name: Scan committed source for secrets
         run: infra/security/scan-secrets.sh
       - name: Build the production container
@@ -91,23 +123,6 @@ jobs:
           echo "$TF_TOOLS" >> "$GITHUB_PATH"
       - name: Verify LocalStack Terraform and artifact delivery
         run: timeout 300 infra/localstack/check.sh
-      - name: Install pinned Kubernetes verification tools
-        env:
-          TOOL_BIN: ${{ runner.temp }}/idea-kubernetes-bin
-        run: |
-          mkdir -p "$TOOL_BIN"
-          curl -fsSL --max-time 90 https://get.helm.sh/helm-v3.21.1-linux-amd64.tar.gz -o "$TOOL_BIN/helm.tar.gz"
-          curl -fsSL --max-time 90 https://github.com/kubernetes-sigs/kind/releases/download/v0.31.0/kind-linux-amd64 -o "$TOOL_BIN/kind"
-          curl -fsSL --max-time 90 https://dl.k8s.io/release/v1.35.0/bin/linux/amd64/kubectl -o "$TOOL_BIN/kubectl"
-          cd "$TOOL_BIN"
-          sha256sum -c <<'CHECKSUMS'
-          a349c62d6ab2d5d11f044fc0d3afa6deed7d27cc7d5c351f536b169d9fc2cc1a  helm.tar.gz
-          eb244cbafcc157dff60cf68693c14c9a75c4e6e6fedaf9cd71c58117cb93e3fa  kind
-          a2e984a18a0c063279d692533031c1eff93a262afcc0afdc517375432d060989  kubectl
-          CHECKSUMS
-          tar -xzf helm.tar.gz --strip-components=1 linux-amd64/helm
-          chmod +x kind kubectl
-          echo "$TOOL_BIN" >> "$GITHUB_PATH"
       - name: Validate Helm and exercise Argo CD delivery on Kind
         run: |
           set -o pipefail

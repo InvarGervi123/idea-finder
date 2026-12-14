@@ -1,0 +1,28 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: insecure
+spec:
+  schedule: "0 0 * * *"
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          hostNetwork: true
+          restartPolicy: Never
+          volumes:
+            - name: host
+              hostPath: {path: /var}
+          containers:
+            - name: worker
+              image: docker.io.example.com/ollama/ollama:0.40.21
+              securityContext:
+                privileged: true
+                runAsUser: 0
+                capabilities: {add: [SYS_ADMIN]}
+          initContainers:
+            - name: setup
+              image: docker.io/ollama/ollama:latest
+              resources:
+                requests: {cpu: 0, memory: 32Mi}
+                limits: {cpu: 100m, memory: 64Mi}

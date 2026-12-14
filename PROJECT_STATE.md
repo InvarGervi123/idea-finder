@@ -278,3 +278,15 @@
 - Full regression is delegated to GitHub Actions. Publication and real keyless
   signing were outside the dry run. No release, Git tag, registry upload or
   live Argo deployment was used in verification.
+
+## Policy as Code
+
+- `feature/policy-as-code` extends `feature/release-engineering` at `42db108`.
+  CI gates rendered Kubernetes and Helm manifests and tracked Terraform source
+  with reusable Rego policies and checksum-pinned Conftest 0.62.0 (OPA 1.6.0).
+- Eight Rego tests, 1,056 Kubernetes checks and 40 Terraform checks passed locally.
+  The negative fixtures produced 22 Kubernetes and seven Terraform denials
+  covering every expected rule ID. Bash syntax, actionlint and Git whitespace
+  checks passed. The policy gate did not use a cluster or apply infrastructure.
+- The [policy guide](infra/policy/README.md) covers the exact-scope, expiring
+  exception format and static analysis limits. Full regression runs in hosted CI.

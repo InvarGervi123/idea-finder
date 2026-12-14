@@ -22,6 +22,9 @@ spec:
       ports: [{containerPort: 9418}]
       readinessProbe:
         tcpSocket: {port: 9418}
+      resources:
+        requests: {cpu: 25m, memory: 32Mi}
+        limits: {cpu: 500m, memory: 128Mi}
       securityContext:
         allowPrivilegeEscalation: false
         readOnlyRootFilesystem: true
