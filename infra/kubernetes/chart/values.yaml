@@ -131,3 +131,13 @@ mesh:
   controlPlaneNamespace: istio-system
   clusterDomain: cluster.local
   traceSamplePercentage: 5
+
+gateway:
+  enabled: false
+  image: docker.io/library/kong:3.9.1@sha256:76c14b93e989f7f4418039f7f9789ca32564016211c86ac1a18022f4788e7b9c
+  existingSecret: idea-finder-gateway
+  requestsPerMinute: 60
+  ingressPeers: []
+  resources:
+    requests: {cpu: 100m, memory: 128Mi}
+    limits: {cpu: "1", memory: 512Mi}

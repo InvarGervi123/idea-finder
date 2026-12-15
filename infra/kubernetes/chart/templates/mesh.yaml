@@ -4,6 +4,9 @@
 {{- if .Values.kafka.enabled }}
 {{- $_ := set $components "kafka-worker" (dict "port" 8081) }}
 {{- end }}
+{{- if .Values.gateway.enabled }}
+{{- $_ := set $components "gateway" (dict "port" 8100) }}
+{{- end }}
 {{- $participants := concat (keys $components | sortAlpha) (list "mesh-client") }}
 {{- if .Values.delivery.postSync }}
 {{- $participants = append $participants "release-check" }}
@@ -55,12 +58,18 @@ spec:
 {{- $_ := set $rules "app" (append (index $rules "app") (dict "source" "prometheus" "methods" (list "GET") "paths" (list "/metrics"))) }}
 {{- $_ := set $rules "kafka-worker" (list (dict "source" "prometheus" "methods" (list "GET") "paths" (list "/metrics"))) }}
 {{- end }}
+{{- if .Values.gateway.enabled }}
+{{- $_ := set $rules "app" (append (index $rules "app") (dict "source" "gateway" "methods" (list "GET" "HEAD") "paths" (list "/" "/healthz" "/readyz"))) }}
+{{- if .Values.monitoring.enabled }}
+{{- $_ := set $rules "gateway" (list (dict "source" "prometheus" "methods" (list "GET") "paths" (list "/metrics"))) }}
+{{- end }}
+{{- end }}
 {{- $hookPaths := dict "app" (list "/" "/healthz" "/readyz" "/metrics") "ollama" (list "/api/tags") "prometheus" (list "/api/v1/query") "grafana" (list "/api/health" "/api/dashboards/uid/idea-finder") "kafka-worker" (list "/readyz" "/metrics") }}
 {{- range $name := $participants }}
 {{- $component := index $components $name }}
 {{- if $component }}
 {{- $allow := index $rules $name }}
-{{- if $root.Values.delivery.postSync }}
+{{- if and $root.Values.delivery.postSync (ne $name "gateway") }}
 {{- $allow = append $allow (dict "source" "release-check" "methods" (list "GET") "paths" (index $hookPaths $name)) }}
 {{- end }}
 {{- with $allow }}

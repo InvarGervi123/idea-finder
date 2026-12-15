@@ -374,3 +374,14 @@
   inference were outside the drill. One Vault integration test was skipped.
   Full regressions run in GitHub Actions. The isolated Kind release and
   Istio control plane remain available for inspection.
+
+## Kong API gateway
+
+- `feature/api-gateway` extends `feature/service-mesh` at `74840d0`.
+  The opt-in [gateway profile](infra/kubernetes/gateway/README.md) adds
+  digest-pinned Kong OSS in DB-less mode, Secret-backed header authentication
+  and a per-consumer local rate limit. It reuses Istio, NetworkPolicy and Prometheus.
+- Default Helm output matches the base. Helm lint, Kustomize rendering and
+  276 policy checks passed. The restricted Kind smoke test timed out before
+  the Kong container started, so live routing, authentication, rate limiting
+  and monitoring remain unverified. Full regression runs in GitHub Actions.

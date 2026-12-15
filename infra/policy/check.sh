@@ -28,6 +28,7 @@ kubectl kustomize --enable-helm infra/kubernetes/vault > "$work/rendered/kustomi
 kubectl kustomize --enable-helm infra/kubernetes/autoscaling > "$work/rendered/kustomize-autoscaling.yaml"
 kubectl kustomize --enable-helm infra/kubernetes/logging > "$work/rendered/kustomize-logging.yaml"
 kubectl kustomize --enable-helm infra/kubernetes/mesh > "$work/rendered/kustomize-mesh.yaml"
+kubectl kustomize --enable-helm infra/kubernetes/gateway > "$work/rendered/kustomize-gateway.yaml"
 helm template idea infra/kubernetes/chart -n idea-finder -f infra/kubernetes/autoscaling/values.yaml \
   -f infra/kubernetes/mesh/values.yaml -f infra/kubernetes/vault/values.yaml \
   --set delivery.postSync=true \

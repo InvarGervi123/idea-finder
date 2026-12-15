@@ -4,6 +4,9 @@
 {{- if and $root.Values.mesh.enabled (eq $name "app") }}
 {{- $ingress = append $ingress (dict "podSelector" (dict "matchLabels" (include "idea.selector" (dict "root" $root "component" "mesh-client") | fromYaml))) }}
 {{- end }}
+{{- if and (eq $name "app") $root.Values.gateway.enabled }}
+{{- $ingress = append $ingress (dict "podSelector" (dict "matchLabels" (include "idea.selector" (dict "root" $root "component" "gateway") | fromYaml))) }}
+{{- end }}
 {{- if and (eq $name "app") $root.Values.monitoring.enabled }}
 {{- $ingress = append $ingress (dict "podSelector" (dict "matchLabels" (include "idea.selector" (dict "root" $root "component" "prometheus") | fromYaml))) }}
 {{- else if eq $name "ollama" }}
@@ -72,6 +75,14 @@ spec:
               {{- include "idea.selector" (dict "root" $root "component" "postgresql") | nindent 14 }}
       ports:
         - {port: 5432, protocol: TCP}
+    {{- end }}
+    {{- if and (eq $name "prometheus") $root.Values.gateway.enabled }}
+    - to:
+        - podSelector:
+            matchLabels:
+              {{- include "idea.selector" (dict "root" $root "component" "gateway") | nindent 14 }}
+      ports:
+        - {port: 8100, protocol: TCP}
     {{- end }}
     {{- if and (eq $name "prometheus") $root.Values.kafka.enabled }}
     - to:

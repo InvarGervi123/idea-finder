@@ -1,0 +1,166 @@
+{{- if .Values.gateway.enabled }}
+{{- $name := printf "%s-gateway" .Release.Name }}
+{{- $selector := include "idea.selector" (dict "root" . "component" "gateway") }}
+{{- if not (regexMatch "^[1-9][0-9]{0,8}$" (toString .Values.gateway.requestsPerMinute)) }}
+{{- fail "gateway.requestsPerMinute must be a positive integer up to 999999999" }}
+{{- end }}
+{{- if not .Values.mesh.enabled }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $name }}
+automountServiceAccountToken: false
+---
+{{- end }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}
+data:
+  kong.yaml: |
+    {{- include "idea.gatewayConfig" . | nindent 4 }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels:
+      {{- $selector | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- $selector | nindent 8 }}
+        {{- include "idea.meshLabels" . | nindent 8 }}
+      annotations:
+        checksum/config: {{ include "idea.gatewayConfig" . | sha256sum }}
+        {{- if .Values.mesh.enabled }}
+        traffic.sidecar.istio.io/excludeInboundPorts: "8000"
+        {{- end }}
+    spec:
+      serviceAccountName: {{ $name }}
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: kong
+          image: {{ .Values.gateway.image | quote }}
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          resources:
+            {{- toYaml .Values.gateway.resources | nindent 12 }}
+          command: [/bin/sh, -ec]
+          args:
+            - |
+              umask 077
+              key=$(cat /credentials/api-key)
+              case "$key" in
+                ""|*[!a-zA-Z0-9_-]*) echo "Invalid gateway key format" >&2; exit 1 ;;
+              esac
+              if [ "${#key}" -lt 32 ]; then
+                echo "Gateway key must have at least 32 characters" >&2
+                exit 1
+              fi
+              cat /config/kong.yaml > "$KONG_DECLARATIVE_CONFIG"
+              printf '\nconsumers:\n  - username: idea-finder-client\n    keyauth_credentials:\n      - key: "%s"\n' "$key" >> "$KONG_DECLARATIVE_CONFIG"
+              unset key
+              exec /docker-entrypoint.sh kong docker-start
+          env:
+            - {name: KONG_DATABASE, value: "off"}
+            - {name: KONG_PREFIX, value: /tmp/kong}
+            - {name: KONG_DECLARATIVE_CONFIG, value: /tmp/kong.yaml}
+            - {name: KONG_PROXY_LISTEN, value: "0.0.0.0:8000"}
+            - {name: KONG_STATUS_LISTEN, value: "0.0.0.0:8100"}
+            - {name: KONG_ADMIN_LISTEN, value: "off"}
+            - {name: KONG_ADMIN_GUI_LISTEN, value: "off"}
+            - {name: KONG_PROXY_ACCESS_LOG, value: "off"}
+            - {name: KONG_ANONYMOUS_REPORTS, value: "off"}
+            - {name: KONG_NGINX_WORKER_PROCESSES, value: "1"}
+          ports:
+            - {name: http-proxy, containerPort: 8000}
+            - {name: http-status, containerPort: 8100}
+          readinessProbe:
+            httpGet: {path: /status/ready, port: http-status}
+          livenessProbe:
+            httpGet: {path: /status, port: http-status}
+            initialDelaySeconds: 10
+          volumeMounts:
+            - {name: config, mountPath: /config, readOnly: true}
+            - {name: credentials, mountPath: /credentials, readOnly: true}
+            - {name: runtime, mountPath: /tmp}
+      volumes:
+        - name: config
+          configMap: {name: {{ $name }}}
+        - name: credentials
+          secret:
+            secretName: {{ required "gateway.existingSecret is required" .Values.gateway.existingSecret | quote }}
+            defaultMode: 0440
+            items:
+              - {key: api-key, path: api-key}
+        - name: runtime
+          emptyDir: {medium: Memory, sizeLimit: 64Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+spec:
+  selector:
+    {{- $selector | nindent 4 }}
+  ports:
+    - {name: http-proxy, port: 8000, targetPort: http-proxy}
+    {{- if .Values.monitoring.enabled }}
+    - {name: http-status, port: 8100, targetPort: http-status}
+    {{- end }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- $selector | nindent 6 }}
+  policyTypes: [Ingress, Egress]
+  {{- if or .Values.gateway.ingressPeers .Values.monitoring.enabled }}
+  ingress:
+    {{- with .Values.gateway.ingressPeers }}
+    - from:
+        {{- toYaml . | nindent 8 }}
+      ports: [{port: 8000, protocol: TCP}]
+    {{- end }}
+    {{- if .Values.monitoring.enabled }}
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- include "idea.selector" (dict "root" . "component" "prometheus") | nindent 14 }}
+      ports: [{port: 8100, protocol: TCP}]
+    {{- end }}
+  {{- else }}
+  ingress: []
+  {{- end }}
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Values.network.dnsNamespace | quote }}
+          podSelector:
+            matchLabels:
+              {{- toYaml .Values.network.dnsPodLabels | nindent 14 }}
+      ports: [{port: 53, protocol: UDP}, {port: 53, protocol: TCP}]
+    - to:
+        - podSelector:
+            matchLabels:
+              {{- include "idea.selector" (dict "root" . "component" "app") | nindent 14 }}
+      ports: [{port: 8000, protocol: TCP}]
+{{- end }}

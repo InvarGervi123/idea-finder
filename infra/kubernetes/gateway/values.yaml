@@ -1,0 +1,4 @@
+gateway:
+  enabled: true
+mesh:
+  enabled: true
