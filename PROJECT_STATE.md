@@ -353,3 +353,24 @@
   back to zero. PostgreSQL retained exactly 180 receipts and 180 results.
 - Live Argo CD reconciliation and production inference are outside the local
   drill.
+
+## Istio service mesh
+
+- `feature/service-mesh` extends the event-driven autoscaling branch at
+  `71d77f9`. The opt-in Helm, Kustomize and Argo CD profile adds dedicated
+  workload identities, strict mTLS, scoped authorization and bounded HTTP
+  routes with retries disabled. The [runbook](infra/kubernetes/mesh/README.md)
+  covers the pinned platform install, deployment, troubleshooting and rollback.
+- Istio 1.32.1 on existing Kind verified authorized HTTP access, Envoy 403
+  for unauthorized identity and operations, a plaintext reset, active
+  certificates and loaded routes. Prometheus scraped the app, Istio proxy
+  and Kafka worker. Grafana queried Prometheus, Jaeger received proxy spans,
+  and the isolated PostSync job passed.
+- Kafka sample replay woke a meshed worker from zero and KEDA returned it to
+  zero. PostgreSQL retained four receipts and four results. Helm lint,
+  Kustomize render, Argo server dry-run, 11 Rego unit checks, 2,268 Kubernetes
+  policy checks, 40 Terraform checks and eight targeted Python tests passed.
+- Live Vault integration, Argo reconciliation, rollback and production
+  inference were outside the drill. One Vault integration test was skipped.
+  Full regressions run in GitHub Actions. The isolated Kind release and
+  Istio control plane remain available for inspection.

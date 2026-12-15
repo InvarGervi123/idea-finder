@@ -1,0 +1,21 @@
+image: docker.io/istio/pilot:1.32.1@sha256:7ab71cdb23ece0dfb2af6a517e370f1d78499c28325248131e72dbd009cc636f
+cni:
+  enabled: true
+global:
+  proxy_init:
+    image: docker.io/istio/proxyv2:1.32.1@sha256:1fff279f1949f8739496a194dd7ea73745303f6d20d0abff5d7fdb7ce5411384
+  proxy:
+    image: docker.io/istio/proxyv2:1.32.1@sha256:1fff279f1949f8739496a194dd7ea73745303f6d20d0abff5d7fdb7ce5411384
+    resources:
+      requests: {cpu: 25m, memory: 48Mi}
+      limits: {cpu: 500m, memory: 192Mi}
+meshConfig:
+  enablePrometheusMerge: false
+  extensionProviders:
+    - name: idea-otel
+      opentelemetry:
+        service: idea-otel-collector.idea-finder.svc.cluster.local
+        port: 4318
+        http:
+          path: /v1/traces
+          timeout: 2s

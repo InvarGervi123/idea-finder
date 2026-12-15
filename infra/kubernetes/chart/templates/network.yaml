@@ -1,6 +1,9 @@
 {{- $root := . }}
 {{- range $name, $component := include "idea.components" . | fromYaml }}
 {{- $ingress := list }}
+{{- if and $root.Values.mesh.enabled (eq $name "app") }}
+{{- $ingress = append $ingress (dict "podSelector" (dict "matchLabels" (include "idea.selector" (dict "root" $root "component" "mesh-client") | fromYaml))) }}
+{{- end }}
 {{- if and (eq $name "app") $root.Values.monitoring.enabled }}
 {{- $ingress = append $ingress (dict "podSelector" (dict "matchLabels" (include "idea.selector" (dict "root" $root "component" "prometheus") | fromYaml))) }}
 {{- else if eq $name "ollama" }}

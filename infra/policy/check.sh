@@ -27,6 +27,12 @@ kubectl kustomize --enable-helm --load-restrictor LoadRestrictionsNone infra/kub
 kubectl kustomize --enable-helm infra/kubernetes/vault > "$work/rendered/kustomize-vault.yaml"
 kubectl kustomize --enable-helm infra/kubernetes/autoscaling > "$work/rendered/kustomize-autoscaling.yaml"
 kubectl kustomize --enable-helm infra/kubernetes/logging > "$work/rendered/kustomize-logging.yaml"
+kubectl kustomize --enable-helm infra/kubernetes/mesh > "$work/rendered/kustomize-mesh.yaml"
+helm template idea infra/kubernetes/chart -n idea-finder -f infra/kubernetes/autoscaling/values.yaml \
+  -f infra/kubernetes/mesh/values.yaml -f infra/kubernetes/vault/values.yaml \
+  --set delivery.postSync=true \
+  --set-string 'vault.mappings.kafka-worker.IDEA_FINDER_PG_PASSWORD=idea-secrets/postgresql#value' \
+  > "$work/rendered/mesh-combined.yaml"
 helm template idea infra/kubernetes/chart -f infra/kubernetes/vault/values.yaml \
   --set kafka.enabled=true --set kafka.producer.enabled=true \
   --set-string 'vault.mappings.kafka-worker.IDEA_FINDER_PG_PASSWORD=idea-secrets/postgresql#value' \

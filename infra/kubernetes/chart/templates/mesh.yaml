@@ -1,0 +1,196 @@
+{{- if .Values.mesh.enabled }}
+{{- $root := . }}
+{{- $components := include "idea.components" . | fromYaml }}
+{{- if .Values.kafka.enabled }}
+{{- $_ := set $components "kafka-worker" (dict "port" 8081) }}
+{{- end }}
+{{- $participants := concat (keys $components | sortAlpha) (list "mesh-client") }}
+{{- if .Values.delivery.postSync }}
+{{- $participants = append $participants "release-check" }}
+{{- end }}
+{{- range $name := $participants }}
+{{- if not (index $root.Values.vault.mappings $name) }}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ include "idea.workloadAccount" (dict "root" $root "component" $name) }}
+automountServiceAccountToken: false
+{{- end }}
+{{- end }}
+---
+apiVersion: security.istio.io/v1
+kind: PeerAuthentication
+metadata:
+  name: {{ .Release.Name }}-mesh
+spec:
+  selector:
+    matchLabels:
+      idea-finder.io/mesh: {{ .Release.Name | quote }}
+  mtls:
+    mode: STRICT
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: {{ .Release.Name }}-mesh-default-deny
+spec:
+  selector:
+    matchLabels:
+      idea-finder.io/mesh: {{ .Release.Name | quote }}
+  action: ALLOW
+{{- $rules := dict
+  "app" (list (dict "source" "mesh-client" "methods" (list "GET" "HEAD") "paths" (list "/" "/healthz" "/readyz" "/static/*")))
+  "ollama" (list (dict "source" "app" "methods" (list "GET") "paths" (list "/api/tags")) (dict "source" "app" "methods" (list "POST") "paths" (list "/api/chat")))
+  "prometheus" (list (dict "source" "grafana" "methods" (list "GET" "POST") "paths" (list "/api/v1/query" "/api/v1/query_range" "/api/v1/series" "/api/v1/labels" "/api/v1/label/*" "/api/v1/metadata" "/api/v1/status/buildinfo")))
+  "grafana" (list)
+  "kafka-worker" (list)
+}}
+{{- if .Values.kafka.enabled }}
+{{- $_ := set $rules "ollama" (concat (index $rules "ollama") (list
+  (dict "source" "kafka-worker" "methods" (list "GET") "paths" (list "/api/tags"))
+  (dict "source" "kafka-worker" "methods" (list "POST") "paths" (list "/api/chat")))) }}
+{{- end }}
+{{- if .Values.monitoring.enabled }}
+{{- $_ := set $rules "app" (append (index $rules "app") (dict "source" "prometheus" "methods" (list "GET") "paths" (list "/metrics"))) }}
+{{- $_ := set $rules "kafka-worker" (list (dict "source" "prometheus" "methods" (list "GET") "paths" (list "/metrics"))) }}
+{{- end }}
+{{- $hookPaths := dict "app" (list "/" "/healthz" "/readyz" "/metrics") "ollama" (list "/api/tags") "prometheus" (list "/api/v1/query") "grafana" (list "/api/health" "/api/dashboards/uid/idea-finder") "kafka-worker" (list "/readyz" "/metrics") }}
+{{- range $name := $participants }}
+{{- $component := index $components $name }}
+{{- if $component }}
+{{- $allow := index $rules $name }}
+{{- if $root.Values.delivery.postSync }}
+{{- $allow = append $allow (dict "source" "release-check" "methods" (list "GET") "paths" (index $hookPaths $name)) }}
+{{- end }}
+{{- with $allow }}
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: {{ $root.Release.Name }}-mesh-{{ $name }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "idea.selector" (dict "root" $root "component" $name) | nindent 6 }}
+      idea-finder.io/mesh: {{ $root.Release.Name | quote }}
+  action: ALLOW
+  rules:
+    {{- range . }}
+    - from:
+        - source:
+            serviceAccounts: [{{ include "idea.meshIdentity" (dict "root" $root "component" .source) }}]
+      to:
+        - operation:
+            ports: [{{ $component.port | toString | quote }}]
+            methods: {{ .methods | toJson }}
+            paths: {{ .paths | toJson }}
+    {{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-mesh-control-plane
+spec:
+  podSelector:
+    matchLabels:
+      idea-finder.io/mesh: {{ .Release.Name | quote }}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Values.mesh.controlPlaneNamespace | quote }}
+          podSelector:
+            matchLabels:
+              app: istiod
+      ports: [{port: 15012, protocol: TCP}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-mesh-client
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "idea.selector" (dict "root" . "component" "mesh-client") | nindent 6 }}
+  policyTypes: [Ingress, Egress]
+  ingress: []
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Values.network.dnsNamespace | quote }}
+          podSelector:
+            matchLabels:
+              {{- toYaml .Values.network.dnsPodLabels | nindent 14 }}
+      ports: [{port: 53, protocol: UDP}, {port: 53, protocol: TCP}]
+    - to:
+        - podSelector:
+            matchLabels:
+              {{- include "idea.selector" (dict "root" . "component" "app") | nindent 14 }}
+      ports: [{port: 8000, protocol: TCP}]
+{{- range $name, $component := $components }}
+{{- $host := printf "%s-%s.%s.svc.%s" $root.Release.Name $name $root.Release.Namespace $root.Values.mesh.clusterDomain }}
+---
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: {{ $root.Release.Name }}-mesh-{{ $name }}
+spec:
+  hosts: [{{ $host | quote }}]
+  exportTo: ["."]
+  gateways: [mesh]
+  http:
+    {{- if eq $name "app" }}
+    - name: operational
+      match:
+        - uri: {exact: /healthz}
+        - uri: {exact: /readyz}
+        - uri: {exact: /metrics}
+      timeout: 5s
+      retries: {attempts: 0}
+      route:
+        - destination:
+            host: {{ $host | quote }}
+            port: {number: {{ $component.port }}}
+    {{- end }}
+    - name: {{ $name }}
+      timeout: {{ ternary "120s" "15s" (eq $name "ollama") }}
+      retries: {attempts: 0}
+      route:
+        - destination:
+            host: {{ $host | quote }}
+            port: {number: {{ $component.port }}}
+---
+apiVersion: networking.istio.io/v1
+kind: DestinationRule
+metadata:
+  name: {{ $root.Release.Name }}-mesh-{{ $name }}
+spec:
+  host: {{ $host | quote }}
+  exportTo: ["."]
+  trafficPolicy:
+    tls:
+      mode: ISTIO_MUTUAL
+{{- end }}
+{{- if .Values.tracing.enabled }}
+---
+apiVersion: telemetry.istio.io/v1
+kind: Telemetry
+metadata:
+  name: {{ .Release.Name }}-mesh-app
+spec:
+  selector:
+    matchLabels:
+      {{- include "idea.selector" (dict "root" . "component" "app") | nindent 6 }}
+      idea-finder.io/mesh: {{ .Release.Name | quote }}
+  tracing:
+    - providers:
+        - name: idea-otel
+      randomSamplingPercentage: {{ .Values.mesh.traceSamplePercentage }}
+{{- end }}
+{{- end }}

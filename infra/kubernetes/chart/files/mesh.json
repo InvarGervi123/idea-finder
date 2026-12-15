@@ -1,0 +1,61 @@
+{
+  "uid": "idea-finder-mesh",
+  "title": "Idea Finder Mesh",
+  "schemaVersion": 39,
+  "version": 1,
+  "tags": [
+    "idea-finder",
+    "istio"
+  ],
+  "refresh": "15s",
+  "time": {
+    "from": "now-30m",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Prometheus sidecar HTTP requests by service and mTLS policy",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (destination_service_name, connection_security_policy, reporter) (rate(istio_requests_total{job=\"idea-finder-mesh\"}[5m]))",
+          "legendFormat": "{{destination_service_name}} {{connection_security_policy}} {{reporter}}"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "HTTP responses by status",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (response_code, reporter) (rate(istio_requests_total{job=\"idea-finder-mesh\"}[5m]))",
+          "legendFormat": "{{response_code}} {{reporter}}"
+        }
+      ]
+    }
+  ]
+}

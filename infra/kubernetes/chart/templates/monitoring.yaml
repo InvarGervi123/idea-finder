@@ -11,12 +11,24 @@ data:
       - job_name: idea-finder
         static_configs:
           - targets: ["{{ .Release.Name }}-app:8000"]
+    {{- if .Values.mesh.enabled }}
+      - job_name: idea-finder-mesh
+        static_configs:
+          - targets: ["127.0.0.1:15090"]
+        metrics_path: /stats/prometheus
+    {{- end }}
     {{- if .Values.kafka.enabled }}
       - job_name: idea-finder-kafka
         dns_sd_configs:
+          {{- if .Values.mesh.enabled }}
+          # SRV keeps each pod's DNS authority for Istio's headless HTTP routing.
+          - names: [{{ printf "_http-metrics._tcp.%s-kafka-worker.%s.svc.%s" .Release.Name .Release.Namespace .Values.mesh.clusterDomain | quote }}]
+            type: SRV
+          {{- else }}
           - names: ["{{ .Release.Name }}-kafka-worker"]
             type: A
             port: 8081
+          {{- end }}
             refresh_interval: 15s
     {{- end }}
     {{- if .Values.kafka.autoscaling.enabled }}
@@ -60,6 +72,10 @@ data:
   {{- if .Values.kafka.autoscaling.enabled }}
   autoscaling.json: |
     {{- .Files.Get "files/autoscaling.json" | nindent 4 }}
+  {{- end }}
+  {{- if .Values.mesh.enabled }}
+  mesh.json: |
+    {{- .Files.Get "files/mesh.json" | nindent 4 }}
   {{- end }}
   idea-finder.json: |
     {{- .Files.Get "files/idea-finder.json" | nindent 4 }}

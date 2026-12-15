@@ -125,3 +125,9 @@ logging:
   enabled: false
   # Include the service and/or backend IPs seen by your NetworkPolicy implementation.
   apiServerCidrs: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16]
+
+mesh:
+  enabled: false
+  controlPlaneNamespace: istio-system
+  clusterDomain: cluster.local
+  traceSamplePercentage: 5

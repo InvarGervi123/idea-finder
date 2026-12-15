@@ -13,8 +13,13 @@ spec:
     metadata:
       labels:
         {{- include "idea.selector" (dict "root" . "component" "release-check") | nindent 8 }}
+        {{- include "idea.meshLabels" . | nindent 8 }}
+      {{- if .Values.mesh.enabled }}
+      annotations:
+        sidecar.istio.io/nativeSidecar: "true"
+      {{- end }}
     spec:
-      serviceAccountName: {{ .Release.Name }}
+      serviceAccountName: {{ include "idea.workloadAccount" (dict "root" . "component" "release-check") }}
       automountServiceAccountToken: false
       enableServiceLinks: false
       restartPolicy: Never

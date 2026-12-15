@@ -19,6 +19,11 @@ spec:
     - {group: "", kind: ConfigMap}
     - {group: apps, kind: Deployment}
     - {group: keda.sh, kind: ScaledObject}
+    - {group: security.istio.io, kind: PeerAuthentication}
+    - {group: security.istio.io, kind: AuthorizationPolicy}
+    - {group: networking.istio.io, kind: VirtualService}
+    - {group: networking.istio.io, kind: DestinationRule}
+    - {group: telemetry.istio.io, kind: Telemetry}
     - {group: networking.k8s.io, kind: NetworkPolicy}
     - {group: apps, kind: StatefulSet}
     - {group: batch, kind: CronJob}

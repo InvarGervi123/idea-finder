@@ -96,7 +96,7 @@ spec:
   selector:
     {{- $worker | nindent 4 }}
   ports:
-    - {name: metrics, port: 8081}
+    - {name: {{ ternary "http-metrics" "metrics" .Values.mesh.enabled }}, port: 8081}
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -113,11 +113,12 @@ spec:
     metadata:
       labels:
         {{- $worker | nindent 8 }}
+        {{- include "idea.meshLabels" . | nindent 8 }}
         idea-finder.io/kafka-client: {{ .Release.Name }}
         idea-finder.io/kafka-traced: {{ .Release.Name }}
         idea-finder.io/postgresql-client: {{ .Release.Name }}
     spec:
-      serviceAccountName: {{ if $vault }}{{ include "idea.vaultAccount" $vaultMeta }}{{ else }}{{ .Release.Name }}{{ end }}
+      serviceAccountName: {{ include "idea.workloadAccount" $vaultMeta }}
       automountServiceAccountToken: false
       enableServiceLinks: false
       terminationGracePeriodSeconds: 120

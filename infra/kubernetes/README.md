@@ -116,3 +116,8 @@ It exercises the app-only release on an ephemeral Kind node to avoid additional 
 loads. The full chart is still linted. The pins come from the official
 [Helm release](https://github.com/helm/helm/releases/tag/v3.21.1) and
 [Kind release](https://github.com/kubernetes-sigs/kind/releases/tag/v0.31.0).
+
+## Optional Istio service mesh
+
+See the [mesh runbook](mesh/README.md) for platform installation, workload
+authorization, routing, telemetry, and rollback.
