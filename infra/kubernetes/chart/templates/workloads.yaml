@@ -4,18 +4,46 @@
 {{- $meta := dict "root" $root "component" $name }}
 {{- $vault := and (eq $name "app") (index $root.Values.vault.mappings $name) }}
 {{- $vaultPG := and $vault (hasKey (index $root.Values.vault.mappings $name) "IDEA_FINDER_PG_PASSWORD") }}
+{{- $canary := and (eq $name "app") $root.Values.progressiveDelivery.enabled }}
 {{- $fullname := printf "%s-%s" $root.Release.Name $name }}
 ---
+{{- if $canary }}
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+{{- else }}
 apiVersion: apps/v1
 kind: Deployment
+{{- end }}
 metadata:
   name: {{ $fullname }}
 spec:
   replicas: {{ if eq $name "app" }}{{ $values.replicas }}{{ else }}1{{ end }}
   strategy:
+    {{- if $canary }}
+    canary:
+      stableService: {{ $fullname }}
+      canaryService: {{ $fullname }}-canary
+      maxSurge: 100%
+      maxUnavailable: 0
+      abortScaleDownDelaySeconds: 15
+      trafficRouting:
+        istio:
+          virtualService:
+            name: {{ $root.Release.Name }}-mesh-app
+            routes: [app]
+      steps:
+        - setWeight: 20
+        - analysis:
+            templates:
+              - templateName: {{ $fullname }}-canary
+    {{- else }}
     type: Recreate
+    {{- end }}
   revisionHistoryLimit: 3
   progressDeadlineSeconds: 240
+  {{- if $canary }}
+  progressDeadlineAbort: true
+  {{- end }}
   selector:
     matchLabels:
       {{- include "idea.selector" $meta | nindent 6 }}
@@ -145,8 +173,12 @@ spec:
             {{- end }}
       volumes:
         - name: data
+          {{- if $canary }}
+          emptyDir: {sizeLimit: 128Mi}
+          {{- else }}
           persistentVolumeClaim:
             claimName: {{ default $fullname $values.storage.existingClaim }}
+          {{- end }}
         - name: tmp
           emptyDir:
             sizeLimit: 128Mi
@@ -204,7 +236,7 @@ spec:
     - name: http
       port: {{ $component.port }}
       targetPort: http
-{{- if not $values.storage.existingClaim }}
+{{- if and (not $canary) (not $values.storage.existingClaim) }}
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim

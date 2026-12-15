@@ -385,3 +385,16 @@
   276 policy checks passed. The restricted Kind smoke test timed out before
   the Kong container started, so live routing, authentication, rate limiting
   and monitoring remain unverified. Full regression runs in GitHub Actions.
+
+## Progressive delivery
+
+- `feature/progressive-delivery` extends `feature/api-gateway` at `b65cefb`.
+  The opt-in [profile](infra/kubernetes/progressive-delivery/README.md) pins
+  Argo Rollouts v1.11.0 and uses a 20% Istio canary with Prometheus analysis,
+  automatic abort and a PostgreSQL-backed stable revision.
+- Helm lint, default render parity, Kustomize, 200 policy checks and Kind
+  server dry-runs for the profile and Argo CD Application passed. The restricted
+  Kind smoke test started the controller and healthy stable revision. The
+  canary pod could not schedule because the existing node had insufficient
+  CPU, so promotion, analysis failure and rollback remain unverified.
+  The smoke namespace was removed and the pinned CRDs remain installed.

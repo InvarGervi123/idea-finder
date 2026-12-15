@@ -17,6 +17,9 @@
 {{- else if eq $name "prometheus" }}
 {{- $ingress = append $ingress (dict "podSelector" (dict "matchLabels" (include "idea.selector" (dict "root" $root "component" "grafana") | fromYaml))) }}
 {{- end }}
+{{- if and (eq $name "prometheus") $root.Values.progressiveDelivery.enabled }}
+{{- $ingress = append $ingress (dict "podSelector" (dict "matchLabels" (dict "app.kubernetes.io/name" "argo-rollouts"))) }}
+{{- end }}
 {{- if $root.Values.delivery.postSync }}
 {{- $ingress = append $ingress (dict "podSelector" (dict "matchLabels" (include "idea.selector" (dict "root" $root "component" "release-check") | fromYaml))) }}
 {{- end }}

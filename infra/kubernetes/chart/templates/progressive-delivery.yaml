@@ -1,0 +1,69 @@
+{{- if .Values.progressiveDelivery.enabled }}
+{{- if not (and .Values.mesh.enabled .Values.monitoring.enabled .Values.postgresql.enabled) }}
+{{- fail "progressive delivery requires Istio, monitoring and PostgreSQL" }}
+{{- end }}
+{{- if .Values.app.storage.existingClaim }}
+{{- fail "progressive delivery uses PostgreSQL and per-pod temporary storage; remove app.storage.existingClaim" }}
+{{- end }}
+{{- $name := printf "%s-app-canary" .Release.Name }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+spec:
+  selector:
+    {{- include "idea.selector" (dict "root" . "component" "app") | nindent 4 }}
+    rollouts-pod-template-hash: pending
+  ports:
+    - {name: http, port: 8000, targetPort: http}
+---
+apiVersion: networking.istio.io/v1
+kind: DestinationRule
+metadata:
+  name: {{ $name }}
+spec:
+  host: {{ $name }}.{{ .Release.Namespace }}.svc.{{ .Values.mesh.clusterDomain }}
+  exportTo: ["."]
+  trafficPolicy:
+    tls: {mode: ISTIO_MUTUAL}
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: {{ .Release.Name }}-rollouts-prometheus
+spec:
+  selector:
+    matchLabels:
+      {{- include "idea.selector" (dict "root" . "component" "prometheus") | nindent 6 }}
+      idea-finder.io/mesh: {{ .Release.Name | quote }}
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            serviceAccounts: [{{ printf "%s/argo-rollouts" .Release.Namespace | quote }}]
+      to:
+        - operation:
+            ports: ["9090"]
+            methods: [GET, POST]
+            paths: ["/api/v1/query"]
+---
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: {{ $name }}
+spec:
+  metrics:
+    - name: canary-scrape
+      initialDelay: 20s
+      interval: 5s
+      count: 3
+      failureLimit: 0
+      consecutiveErrorLimit: 0
+      successCondition: len(result) == 1 && result[0] == 1
+      failureCondition: len(result) != 1 || result[0] != 1
+      provider:
+        prometheus:
+          address: http://{{ .Release.Name }}-prometheus.{{ .Release.Namespace }}.svc.{{ .Values.mesh.clusterDomain }}:9090
+          timeout: 5
+          query: min(up{job="idea-finder-canary"}) or vector(0)
+{{- end }}

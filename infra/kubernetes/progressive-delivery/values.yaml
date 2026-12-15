@@ -1,0 +1,8 @@
+progressiveDelivery:
+  enabled: true
+mesh:
+  enabled: true
+monitoring:
+  enabled: true
+postgresql:
+  enabled: true

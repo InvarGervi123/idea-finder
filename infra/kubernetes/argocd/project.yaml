@@ -18,6 +18,8 @@ spec:
     - {group: "", kind: PersistentVolumeClaim}
     - {group: "", kind: ConfigMap}
     - {group: apps, kind: Deployment}
+    - {group: argoproj.io, kind: Rollout}
+    - {group: argoproj.io, kind: AnalysisTemplate}
     - {group: keda.sh, kind: ScaledObject}
     - {group: security.istio.io, kind: PeerAuthentication}
     - {group: security.istio.io, kind: AuthorizationPolicy}

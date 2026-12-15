@@ -26,6 +26,7 @@ workload(obj) := [target, spec] if {
 	path := {
 		"Pod": ["spec"],
 		"Deployment": ["spec", "template", "spec"],
+		"Rollout": ["spec", "template", "spec"],
 		"StatefulSet": ["spec", "template", "spec"],
 		"DaemonSet": ["spec", "template", "spec"],
 		"ReplicaSet": ["spec", "template", "spec"],

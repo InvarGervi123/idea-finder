@@ -17,6 +17,12 @@ data:
           - targets: ["127.0.0.1:15090"]
         metrics_path: /stats/prometheus
     {{- end }}
+    {{- if .Values.progressiveDelivery.enabled }}
+      - job_name: idea-finder-canary
+        scrape_interval: 5s
+        static_configs:
+          - targets: ["{{ .Release.Name }}-app-canary:8000"]
+    {{- end }}
     {{- if .Values.gateway.enabled }}
       - job_name: idea-finder-gateway
         static_configs:
