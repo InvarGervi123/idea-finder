@@ -1,0 +1,14 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: idea-finder-admission
+  namespace: argocd
+spec:
+  project: idea-finder
+  source:
+    repoURL: https://github.com/OpenTechIL/idea-finder.git
+    targetRevision: feature/admission-policies
+    path: infra/kubernetes/admission/chart
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: idea-finder

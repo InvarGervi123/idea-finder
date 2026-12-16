@@ -30,6 +30,7 @@ kubectl kustomize --enable-helm infra/kubernetes/logging > "$work/rendered/kusto
 kubectl kustomize --enable-helm infra/kubernetes/mesh > "$work/rendered/kustomize-mesh.yaml"
 kubectl kustomize --enable-helm infra/kubernetes/gateway > "$work/rendered/kustomize-gateway.yaml"
 kubectl kustomize --enable-helm infra/kubernetes/progressive-delivery > "$work/rendered/kustomize-progressive-delivery.yaml"
+kubectl kustomize --enable-helm infra/kubernetes/admission > "$work/rendered/kustomize-admission.yaml"
 helm template idea infra/kubernetes/chart -n idea-finder -f infra/kubernetes/autoscaling/values.yaml \
   -f infra/kubernetes/mesh/values.yaml -f infra/kubernetes/vault/values.yaml \
   --set delivery.postSync=true \
@@ -49,7 +50,8 @@ if [[ -n ${1:-} ]]; then
 fi
 
 conftest test --policy "$policy/rego" --data "$policy/data" --data "$work/context.json" \
-  "$work/rendered"/*.yaml infra/kubernetes/argocd/*.yaml infra/kubernetes/argocd/delivery/*.yaml
+  "$work/rendered"/*.yaml "$policy/fixtures/admission-compliant.yaml" \
+  infra/kubernetes/argocd/*.yaml infra/kubernetes/argocd/delivery/*.yaml
 
 # Track only checked-in Terraform source. Provider caches and local state are excluded.
 mapfile -d '' -t terraform_files < <(git ls-files -z -- '*.tf' '*.tf.json')

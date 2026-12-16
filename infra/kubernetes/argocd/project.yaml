@@ -11,6 +11,7 @@ spec:
       namespace: idea-finder
   clusterResourceWhitelist: []
   namespaceResourceWhitelist:
+    - {group: policies.kyverno.io, kind: NamespacedValidatingPolicy}
     - {group: "", kind: ServiceAccount}
     - {group: rbac.authorization.k8s.io, kind: Role}
     - {group: rbac.authorization.k8s.io, kind: RoleBinding}

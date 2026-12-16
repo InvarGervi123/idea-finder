@@ -1,0 +1,5 @@
+apiVersion: v2
+name: idea-finder-admission
+description: Namespace-scoped Kyverno admission policy for Idea Finder
+type: application
+version: 0.1.0

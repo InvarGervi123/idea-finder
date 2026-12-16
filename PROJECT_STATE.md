@@ -398,3 +398,21 @@
   canary pod could not schedule because the existing node had insufficient
   CPU, so promotion, analysis failure and rollback remain unverified.
   The smoke namespace was removed and the pinned CRDs remain installed.
+
+## Admission policies
+
+- `feature/admission-policies` extends `feature/progressive-delivery` at
+  `0e2d171`. The opt-in Kyverno chart scopes workload security and resource
+  enforcement to the workload namespace. Helm, Kustomize and a separate Argo
+  CD Application share the same policy. The existing Conftest gate continues
+  to evaluate Rego and reuses the admission fixtures.
+- Kyverno chart 3.10.0 is checksum-pinned, and the 1.20.0 controller and hook
+  images are digest-pinned. Helm lint, Helm and Kustomize policy parity, Bash
+  syntax and default deployment input parity passed locally.
+- See the [admission guide](infra/kubernetes/admission/README.md) for activation,
+  rollback and dual-remote feature branch publishing. Full regression runs in
+  GitHub Actions.
+- Kyverno started on existing Kind and accepted the policy object. The smoke
+  test timed out waiting for policy readiness before submitting either
+  workload. The disposable namespace was deleted. Admission decisions and
+  live Argo CD sync remain unverified.

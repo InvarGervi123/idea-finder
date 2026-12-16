@@ -1,0 +1,75 @@
+apiVersion: policies.kyverno.io/v1
+kind: NamespacedValidatingPolicy
+metadata:
+  name: idea-finder-workload-security
+  namespace: {{ .Release.Namespace }}
+spec:
+  validationActions: [Deny]
+  evaluation:
+    background:
+      enabled: false
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods, pods/ephemeralcontainers, replicationcontrollers]
+      - apiGroups: [apps]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [deployments, statefulsets, daemonsets, replicasets]
+      - apiGroups: [batch]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [jobs, cronjobs]
+      - apiGroups: [argoproj.io]
+        apiVersions: [v1alpha1]
+        operations: [CREATE, UPDATE]
+        resources: [rollouts]
+  failurePolicy: Fail
+  variables:
+    - name: pod
+      expression: |-
+        request.kind.kind == 'Pod' ? object.spec :
+        request.kind.kind == 'CronJob' ? object.spec.jobTemplate.spec.template.spec :
+        object.spec.template.spec
+    - name: regular
+      expression: variables.pod.containers + variables.pod.?initContainers.orValue([])
+    - name: containers
+      expression: variables.regular + variables.pod.?ephemeralContainers.orValue([])
+  validations:
+    # Keep these rule IDs and semantics aligned with infra/policy/rego/kubernetes.rego.
+    - message: K8S_POD_ISOLATION requires host namespaces to be disabled.
+      expression: |-
+        !variables.pod.?hostNetwork.orValue(false) &&
+        !variables.pod.?hostPID.orValue(false) &&
+        !variables.pod.?hostIPC.orValue(false)
+    - message: K8S_HOST_PATH forbids hostPath volumes.
+      expression: variables.pod.?volumes.orValue([]).all(v, !has(v.hostPath))
+    - message: K8S_PRIVILEGED forbids privileged containers.
+      expression: variables.containers.all(c, !c.?securityContext.?privileged.orValue(false))
+    - message: K8S_ESCALATION requires allowPrivilegeEscalation to be false.
+      expression: variables.containers.all(c, !c.?securityContext.?allowPrivilegeEscalation.orValue(true))
+    - message: K8S_ROOT_FILESYSTEM requires readOnlyRootFilesystem to be true.
+      expression: variables.containers.all(c, c.?securityContext.?readOnlyRootFilesystem.orValue(false))
+    - message: K8S_CAPABILITIES requires dropping ALL Linux capabilities and adding none.
+      expression: |-
+        variables.containers.all(c,
+          'ALL' in c.?securityContext.?capabilities.?drop.orValue([]) &&
+          size(c.?securityContext.?capabilities.?add.orValue([])) == 0)
+    - message: K8S_NON_ROOT requires an effective non-root security context and disallows UID zero.
+      expression: |-
+        variables.containers.all(c,
+          c.?securityContext.?runAsNonRoot.or(variables.pod.?securityContext.?runAsNonRoot).orValue(false) &&
+          c.?securityContext.?runAsUser.or(variables.pod.?securityContext.?runAsUser).orValue(-1) != 0)
+    - message: K8S_SECCOMP requires an effective RuntimeDefault or Localhost profile.
+      expression: |-
+        variables.containers.all(c,
+          c.?securityContext.?seccompProfile.or(variables.pod.?securityContext.?seccompProfile)
+            .optMap(profile, profile.type).orValue('') in ['RuntimeDefault', 'Localhost'])
+    - message: K8S_RESOURCES requires positive CPU and memory requests and limits.
+      expression: |-
+        variables.regular.all(c,
+          ['requests', 'limits'].all(level,
+            ['cpu', 'memory'].all(resource,
+              quantity(c.?resources[?level][?resource].orValue('0')).isGreaterThan(quantity('0')))))
