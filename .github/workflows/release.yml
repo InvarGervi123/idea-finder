@@ -26,8 +26,10 @@ jobs:
     if: toJSON(github.event.repository.private) == 'false' && (github.event_name == 'push' || inputs.tag == '')
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    concurrency:
+      group: release-dry-run-${{ github.event_name == 'push' && github.ref || github.run_id }}
+      cancel-in-progress: ${{ github.event_name == 'push' }}
     steps:
-      - run: echo "RELEASE_DIR=$RUNNER_TEMP/idea-release" >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
@@ -39,6 +41,8 @@ jobs:
           cache-dependency-path: infra/release/requirements.txt
       - run: python -m pip install -r infra/release/requirements.txt
       - name: Build and verify a release without publication
+        env:
+          RELEASE_DIR: ${{ runner.temp }}/idea-release
         run: |
           python infra/release/release.py plan "$RELEASE_DIR"
           image=$(infra/release/build.sh "$RELEASE_DIR")

@@ -445,3 +445,12 @@
 - The pinned k6 smoke test uses the existing dashboard and metrics endpoints
   with disposable loopback serving and SQLite data. Existing CI covers regression.
 - The pinned k6 download timed out. The 30-second workload remains unverified.
+
+## CI optimization
+
+- `feature/ci-optimization` extends `feature/load-testing` at `2890719`.
+- CI caches Python dependencies and Docker build layers, refreshes OS security
+  updates on every build, and runs static infrastructure validation in parallel.
+  Superseded CI and push-triggered release dry runs cancel within their ref.
+- actionlint and targeted workflow parity checks passed. Hosted cache behavior
+  and timing remain unmeasured.
