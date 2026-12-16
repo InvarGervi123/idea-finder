@@ -151,3 +151,6 @@ costMonitoring:
   cpuHourlyUSD: "0.03"
   ramHourlyUSD: "0.004"
   apiServerCIDRs: []
+
+chaos:
+  targetPod: ""

@@ -427,3 +427,14 @@
   Helm and Kustomize checks, and Argo CD references. CI runs policy regression.
   Live metrics and Argo sync remain unverified. The profile requires Istio
   to be disabled.
+
+## Chaos engineering
+
+- `feature/chaos-engineering` extends `feature/cost-monitoring` at `3443b99`.
+  The [opt-in drill](infra/kubernetes/chaos/README.md) pins Litmus 3.0.0,
+  scopes deletion to one named app pod, and requires a Ready replacement.
+- Default Helm render parity and the opt-in render passed. Existing Kind
+  accepted the experiment after the app rolled out. The Job completion wait
+  timed out, so pod deletion, recovery and live Argo sync remain unverified.
+  The disposable namespace was deleted. The ChaosResult CRD remains installed.
+  CI covers server-side manifest validation.

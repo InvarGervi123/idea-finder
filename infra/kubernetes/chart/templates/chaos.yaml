@@ -1,0 +1,137 @@
+{{- with .Values.chaos.targetPod }}
+{{- $target := . }}
+{{- $root := $ }}
+{{- if or (ne $root.Release.Namespace "idea-finder-chaos") (ne $root.Release.Name "idea-finder") (not (regexMatch "^idea-finder-app-[a-z0-9]+-[a-z0-9]+$" $target)) (ne (int $root.Values.app.replicas) 1) $root.Values.progressiveDelivery.enabled $root.Values.mesh.enabled }}
+{{- fail "chaos requires the idea-finder release in idea-finder-chaos, a single app Deployment replica without mesh, and one named app pod" }}
+{{- end }}
+{{- $name := printf "pod-delete-%s" ($target | sha256sum | trunc 12) }}
+{{- $security := dict "allowPrivilegeEscalation" false "readOnlyRootFilesystem" true "capabilities" (dict "drop" (list "ALL")) }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $name }}
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $name }}
+rules:
+  - apiGroups: [""]
+    resources: [pods]
+    resourceNames: [{{ $target | quote }}]
+    verbs: [delete]
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [get, list]
+  - apiGroups: [apps]
+    resources: [replicasets]
+    verbs: [get]
+  - apiGroups: [litmuschaos.io]
+    resources: [chaosresults]
+    verbs: [create, get, update]
+  - apiGroups: [""]
+    resources: [events]
+    verbs: [create]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $name }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ $name }}
+    namespace: {{ $root.Release.Namespace }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ $name }}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ $name }}
+spec:
+  activeDeadlineSeconds: 45
+  backoffLimit: 0
+  template:
+    spec:
+      serviceAccountName: {{ $name }}
+      automountServiceAccountToken: true
+      enableServiceLinks: false
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      initContainers:
+        - name: litmus
+          image: litmuschaos/go-runner:3.0.0@sha256:d80a194b2fdb5367b601d04d7479f3586c46693b8b2fd86c2a6669af8f976ef2
+          command: ["/litmus/experiments"]
+          args: ["-name", "pod-delete"]
+          securityContext: {{ $security | toJson }}
+          resources:
+            requests: {cpu: 25m, memory: 32Mi}
+            limits: {cpu: 250m, memory: 128Mi}
+          env:
+            - {name: EXPERIMENT_NAME, value: "pod-delete"}
+            - {name: CHAOS_NAMESPACE, valueFrom: {fieldRef: {fieldPath: metadata.namespace}}}
+            - {name: CHAOS_UID, valueFrom: {fieldRef: {fieldPath: metadata.uid}}}
+            - {name: INSTANCE_ID, valueFrom: {fieldRef: {fieldPath: metadata.uid}}}
+            - {name: POD_NAME, valueFrom: {fieldRef: {fieldPath: metadata.name}}}
+            - {name: TARGET_PODS, value: {{ $target | quote }}}
+            - {name: TOTAL_CHAOS_DURATION, value: "1"}
+            - {name: CHAOS_INTERVAL, value: "8"}
+            - {name: STATUS_CHECK_TIMEOUT, value: "12"}
+            - {name: DEFAULT_HEALTH_CHECK, value: "false"}
+      {{- with $root.Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: verify
+          image: {{ $root.Values.app.image | quote }}
+          imagePullPolicy: {{ $root.Values.app.imagePullPolicy }}
+          command: ["python", "-c"]
+          securityContext: {{ $security | toJson }}
+          resources:
+            requests: {cpu: 25m, memory: 32Mi}
+            limits: {cpu: 250m, memory: 128Mi}
+          env:
+            - {name: INSTANCE_ID, valueFrom: {fieldRef: {fieldPath: metadata.uid}}}
+            - {name: TARGET_POD, value: {{ $target | quote }}}
+          args:
+            - |
+              import json
+              import os
+              import ssl
+              from pathlib import Path
+              from urllib.parse import urlencode
+              from urllib.request import Request, urlopen
+
+              credentials = Path("/var/run/secrets/kubernetes.io/serviceaccount")
+              namespace = (credentials / "namespace").read_text().strip()
+              headers = {"Authorization": "Bearer " + (credentials / "token").read_text().strip()}
+              tls = ssl.create_default_context(cafile=str(credentials / "ca.crt"))
+
+              def get(path):
+                  request = Request("https://kubernetes.default.svc" + path, headers=headers)
+                  with urlopen(request, context=tls, timeout=4) as response:
+                      return json.load(response)
+
+              result = get(f"/apis/litmuschaos.io/v1alpha1/namespaces/{namespace}"
+                           f"/chaosresults/pod-delete-{os.environ['INSTANCE_ID']}")
+              if result["status"]["experimentStatus"]["verdict"] != "Pass":
+                  raise SystemExit("Litmus pod-delete did not pass")
+              selector = "app.kubernetes.io/instance=idea-finder,app.kubernetes.io/component=app"
+              pods = get(f"/api/v1/namespaces/{namespace}/pods?" +
+                         urlencode({"labelSelector": selector}))["items"]
+              live = [pod for pod in pods if not pod["metadata"].get("deletionTimestamp")]
+              if len(live) != 1 or live[0]["metadata"]["name"] == os.environ["TARGET_POD"]:
+                  raise SystemExit("Expected one replacement app pod")
+              if not any(condition["type"] == "Ready" and condition["status"] == "True"
+                         for condition in live[0]["status"].get("conditions", [])):
+                  raise SystemExit("Replacement has not passed /readyz")
+              print("Replacement passed /readyz:", live[0]["metadata"]["name"])
+{{- end }}

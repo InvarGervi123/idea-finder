@@ -1,0 +1,17 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: idea-finder-chaos
+  namespace: argocd
+spec:
+  project: idea-finder-chaos
+  source:
+    repoURL: https://github.com/OpenTechIL/idea-finder.git
+    targetRevision: feature/chaos-engineering
+    path: infra/kubernetes/chart
+    helm:
+      releaseName: idea-finder
+      valueFiles: [../profiles/minimal.yaml]
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: idea-finder-chaos

@@ -159,6 +159,11 @@ jobs:
             docker exec -i idea-ci-control-plane ctr -n k8s.io images import --platform linux/amd64 -
           kubectl kustomize infra/kubernetes/chart/files/tracing | kubectl apply --dry-run=server -f -
           helm lint infra/kubernetes/chart --strict -f infra/kubernetes/chart/values-delivery.yaml
+          kubectl apply -f infra/kubernetes/chaos/bootstrap.yaml
+          helm template idea-finder infra/kubernetes/chart -n idea-finder-chaos \
+            -f infra/kubernetes/profiles/minimal.yaml \
+            --set-string chaos.targetPod=idea-finder-app-abcde-fghij \
+            | kubectl apply --dry-run=server -n idea-finder-chaos -f -
           infra/kubernetes/argocd/delivery/install.sh kind-idea-ci
           timeout 700 infra/kubernetes/argocd/delivery/drill.sh kind-idea-ci
           IDEA_KAFKA_CHECK=true timeout 500 infra/postgresql/check-kubernetes.sh kind-idea-ci
