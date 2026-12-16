@@ -33,12 +33,19 @@ init containers against the admission rules before enabling this in a namespace
 that uses injection.
 
 For a server dry-run smoke check, install the chart into a disposable namespace
-on an existing local cluster and wait for the policy's status to become ready.
+on an existing local cluster and wait for Kyverno's readiness field:
+
+```sh
+kubectl -n <namespace> wait namespacedvalidatingpolicy/idea-finder-workload-security \
+  --for=jsonpath='{.status.conditionStatus.ready}'=true --timeout=30s
+```
+
 Submit `infra/policy/fixtures/admission-compliant.yaml` and
 `infra/policy/fixtures/insecure.yaml` with
 `kubectl -n <namespace> create --dry-run=server -f <fixture>`. Expect the Pod to
-pass and the CronJob to return policy violations including `K8S_PRIVILEGED`
-and `K8S_RESOURCES`.
+pass and the CronJob to be denied with `K8S_POD_ISOLATION`, the first failing
+validation for this fixture. The Conftest gate checks the full set of expected
+violations.
 
 To disable enforcement, uninstall the policy Helm release, delete the
 Kustomize-rendered policy, or delete the Argo CD Application with cascading

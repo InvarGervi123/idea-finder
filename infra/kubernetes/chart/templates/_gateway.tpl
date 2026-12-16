@@ -10,7 +10,7 @@ services:
     routes:
       - name: idea-finder-read
         methods: [GET, HEAD]
-        paths: ["~^/$", "~^/healthz$", "~^/readyz$"]
+        paths: ["~/$", "~/healthz$", "~/readyz$"]
         strip_path: false
     plugins:
       - name: key-auth

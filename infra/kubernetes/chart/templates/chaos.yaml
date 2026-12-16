@@ -70,7 +70,8 @@ spec:
           image: litmuschaos/go-runner:3.0.0@sha256:d80a194b2fdb5367b601d04d7479f3586c46693b8b2fd86c2a6669af8f976ef2
           command: ["/litmus/experiments"]
           args: ["-name", "pod-delete"]
-          securityContext: {{ $security | toJson }}
+          # The pinned runner's /litmus directory is accessible to its owner, UID 1000.
+          securityContext: {{ merge (dict "runAsUser" 1000) $security | toJson }}
           resources:
             requests: {cpu: 25m, memory: 32Mi}
             limits: {cpu: 250m, memory: 128Mi}

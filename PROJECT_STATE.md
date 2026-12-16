@@ -454,3 +454,19 @@
   Superseded CI and push-triggered release dry runs cancel within their ref.
 - actionlint and targeted workflow parity checks passed. Hosted cache behavior
   and timing remain unmeasured.
+
+## Final system validation
+
+- `feature/final-validation` extends `feature/ci-optimization` at `8bb63c6`.
+  The [validation report](reports/final-validation.md) records the live checks
+  and remaining limits. The probes reused the existing Kind cluster.
+- Fixed Kong route regex syntax and the Litmus init container's UID. Live Kong
+  routing, authentication, throttling and metrics passed. The Litmus Job
+  recorded a pass and verified the replacement pod's readiness.
+- Verified Kyverno admission decisions and corrected the readiness check in
+  the runbook. k6 passed with 600 successful requests and 12.91 ms p95.
+- Argo Rollouts promoted a PostgreSQL-backed canary after three successful
+  Prometheus measurements. Istio weights moved from 80/20 to 100/0. Abort
+  and rollback remain unverified for this profile.
+- OpenCost passed server dry-run validation. The uncached image pull timed out,
+  leaving runtime metrics unverified. Full regression runs in GitHub Actions.
