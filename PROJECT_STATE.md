@@ -1,5 +1,18 @@
 # Project state
 
+## Architecture documentation
+
+- `feature/architecture-documentation` extends `feature/final-validation` at `fc705d7`.
+- The [architecture guide](docs/architecture.md) consolidates runtime and data-flow
+  diagrams, the technology inventory, profile constraints, and evidence links.
+  The [final validation report](reports/final-validation.md) remains the source
+  for the local probes. Production readiness remains open, including OpenCost
+  runtime metrics, canary abort and rollback, and model validation on reviewed data.
+- This documentation milestone checks links and project scope without rerunning
+  infrastructure tests.
+
+## Model evaluation
+
 - `feature/model-evaluation` extends `feature/next-stage` at `4caefeb`.
   Evaluation runs separately from production and reuses the Ollama request and response path.
 - The frozen pilot and held-out fixtures contain 24 municipal records each.

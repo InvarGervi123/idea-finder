@@ -200,7 +200,11 @@ SQLite backup and recovery through one CLI.
 The [release engineering guide](infra/release/README.md) covers versioning,
 dependency inventory, signing, and Argo CD staging and rollback.
 
-## Production operations
+## Deployment and operations
+
+See the [architecture guide](docs/architecture.md) for the technology inventory, diagrams,
+profile compatibility and production readiness gaps. The [final validation report](reports/final-validation.md)
+records the local checks behind those findings.
 
 Use the [operations guide](infra/OPERATIONS.md) for Docker Compose with Ollama, Prometheus and
 Grafana, automated SQLite backups and recovery, and Ansible deployment to a Linux server.
@@ -309,7 +313,6 @@ per-invocation limit, use `--limit` and `--offset` to process successive pages.
 The current live model assessments failed the quality thresholds. The integrated
 managed path is verified with synthetic model responses.
 
-[Architecture and component tradeoffs](docs/architecture.md) ·
 [Architecture decisions](docs/adr/) · [מדריך למפתח התשתית](docs/architecture.he.md) ·
 [Integration results](reports/system-integration.md)
 
