@@ -438,3 +438,10 @@
   timed out, so pod deletion, recovery and live Argo sync remain unverified.
   The disposable namespace was deleted. The ChaosResult CRD remains installed.
   CI covers server-side manifest validation.
+
+## Load testing
+
+- `feature/load-testing` extends `feature/chaos-engineering` at `b85730f`.
+- The pinned k6 smoke test uses the existing dashboard and metrics endpoints
+  with disposable loopback serving and SQLite data. Existing CI covers regression.
+- The pinned k6 download timed out. The 30-second workload remains unverified.

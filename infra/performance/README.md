@@ -95,3 +95,12 @@ dashboard requests by default. Socket limits and fast 503s limit backlog growth,
 probe endpoints bypass dashboard admission. Use a production ingress timeout for an
 end-to-end deadline. SQLite's busy timeout and HTTPX connect/read timeouts bound
 individual phases.
+
+## k6 smoke load
+
+With k6 **v1.6.0** on PATH, run `python infra/performance/load.py` once. It
+serves the real dashboard on a disposable loopback port with synthetic SQLite
+data and offers 20 requests/s for 30 seconds. The gates are p95 below 150 ms,
+at least 19 successful requests/s, and under 1% failed requests. The app
+exposes its existing dashboard request counter and latency histogram at
+`/metrics` throughout the run.
