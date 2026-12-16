@@ -416,3 +416,14 @@
   test timed out waiting for policy readiness before submitting either
   workload. The disposable namespace was deleted. Admission decisions and
   live Argo CD sync remain unverified.
+
+## Cost monitoring
+
+- `feature/cost-monitoring` extends `feature/admission-policies` at `e4095f1`.
+  The opt-in [OpenCost profile](infra/kubernetes/cost-monitoring/README.md)
+  reuses Prometheus and Grafana for local CPU and RAM request estimates per
+  running pod. It supports Helm, Kustomize, and a scoped Argo CD project.
+- The bounded render smoke passed Helm lint, default render parity, enabled
+  Helm and Kustomize checks, and Argo CD references. CI runs policy regression.
+  Live metrics and Argo sync remain unverified. The profile requires Istio
+  to be disabled.

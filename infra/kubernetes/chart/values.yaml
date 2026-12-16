@@ -144,3 +144,10 @@ gateway:
 
 progressiveDelivery:
   enabled: false
+
+costMonitoring:
+  enabled: false
+  image: ghcr.io/opencost/opencost:1.121.5@sha256:29e7becb7b04b935d85031c7fb43bb3731b53899b3f05353c83c5850619ade3e
+  cpuHourlyUSD: "0.03"
+  ramHourlyUSD: "0.004"
+  apiServerCIDRs: []

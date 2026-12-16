@@ -150,6 +150,10 @@ approved_image(container) if {
 }
 
 approved_image(container) if {
+	regex.match(`^ghcr\.io/opencost/opencost:[0-9]+\.[0-9]+\.[0-9]+@sha256:[a-f0-9]{64}$`, container.image)
+}
+
+approved_image(container) if {
 	parts := regex.find_all_string_submatch_n(`^([a-z0-9./_-]+)(?::([A-Za-z0-9_][A-Za-z0-9_.-]{0,127}))?(?:@(sha256:[a-f0-9]{64}))?$`, container.image, 1)
 	[_, repository, tag, digest] := parts[0]
 	some approved in {

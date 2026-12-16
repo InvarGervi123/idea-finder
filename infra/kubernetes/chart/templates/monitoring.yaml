@@ -52,6 +52,16 @@ data:
             regex: {{ printf "%s/%s-kafka-worker" .Release.Namespace .Release.Name | regexQuoteMeta | quote }}
             action: keep
     {{- end }}
+    {{- if .Values.costMonitoring.enabled }}
+      - job_name: idea-finder-opencost
+        honor_labels: true
+        static_configs:
+          - targets: ["{{ .Release.Name }}-opencost:9003"]
+        metric_relabel_configs:
+          - source_labels: [__name__]
+            regex: node_(cpu|ram)_hourly_cost|kube_pod_container_resource_requests|kube_pod_status_phase
+            action: keep
+    {{- end }}
   datasource.yml: |
     apiVersion: 1
     datasources:
@@ -87,6 +97,10 @@ data:
   {{- if .Values.mesh.enabled }}
   mesh.json: |
     {{- .Files.Get "files/mesh.json" | nindent 4 }}
+  {{- end }}
+  {{- if .Values.costMonitoring.enabled }}
+  cost-monitoring.json: |
+    {{- .Files.Get "files/cost-monitoring.json" | nindent 4 }}
   {{- end }}
   idea-finder.json: |
     {{- .Files.Get "files/idea-finder.json" | nindent 4 }}

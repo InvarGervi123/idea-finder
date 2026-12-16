@@ -1,0 +1,88 @@
+{
+  "uid": "idea-finder-cost-monitoring",
+  "title": "Estimated Kubernetes costs",
+  "schemaVersion": 39,
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "CPU requests",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix: USD/h"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (namespace, pod) ((kube_pod_container_resource_requests{job=\"idea-finder-opencost\",resource=\"cpu\",node!=\"\"} and on (namespace, pod, uid) (kube_pod_status_phase{job=\"idea-finder-opencost\",phase=\"Running\"} == 1)) * on (node) group_left max by (node) (node_cpu_hourly_cost{job=\"idea-finder-opencost\"}))",
+          "legendFormat": "{{namespace}}/{{pod}}"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "RAM requests",
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 24,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix: USD/h"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (namespace, pod) ((kube_pod_container_resource_requests{job=\"idea-finder-opencost\",resource=\"memory\",node!=\"\"} and on (namespace, pod, uid) (kube_pod_status_phase{job=\"idea-finder-opencost\",phase=\"Running\"} == 1)) * on (node) group_left max by (node) (node_ram_hourly_cost{job=\"idea-finder-opencost\"}) / 1073741824)",
+          "legendFormat": "{{namespace}}/{{pod}}"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Workload total by pod",
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 24,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix: USD/h"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "((sum by (namespace, pod) ((kube_pod_container_resource_requests{job=\"idea-finder-opencost\",resource=\"cpu\",node!=\"\"} and on (namespace, pod, uid) (kube_pod_status_phase{job=\"idea-finder-opencost\",phase=\"Running\"} == 1)) * on (node) group_left max by (node) (node_cpu_hourly_cost{job=\"idea-finder-opencost\"}))) or 0 * (sum by (namespace, pod) ((kube_pod_container_resource_requests{job=\"idea-finder-opencost\",resource=\"memory\",node!=\"\"} and on (namespace, pod, uid) (kube_pod_status_phase{job=\"idea-finder-opencost\",phase=\"Running\"} == 1)) * on (node) group_left max by (node) (node_ram_hourly_cost{job=\"idea-finder-opencost\"}) / 1073741824))) + ((sum by (namespace, pod) ((kube_pod_container_resource_requests{job=\"idea-finder-opencost\",resource=\"memory\",node!=\"\"} and on (namespace, pod, uid) (kube_pod_status_phase{job=\"idea-finder-opencost\",phase=\"Running\"} == 1)) * on (node) group_left max by (node) (node_ram_hourly_cost{job=\"idea-finder-opencost\"}) / 1073741824)) or 0 * (sum by (namespace, pod) ((kube_pod_container_resource_requests{job=\"idea-finder-opencost\",resource=\"cpu\",node!=\"\"} and on (namespace, pod, uid) (kube_pod_status_phase{job=\"idea-finder-opencost\",phase=\"Running\"} == 1)) * on (node) group_left max by (node) (node_cpu_hourly_cost{job=\"idea-finder-opencost\"}))))",
+          "legendFormat": "{{namespace}}/{{pod}}"
+        }
+      ]
+    }
+  ]
+}

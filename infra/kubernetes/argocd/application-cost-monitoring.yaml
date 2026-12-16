@@ -1,0 +1,27 @@
+# Set an application image digest before syncing. Use this source as an
+# alternative to the other Idea Finder Application manifests.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: idea-finder
+  namespace: argocd
+spec:
+  project: idea-finder-cost-monitoring
+  source:
+    repoURL: https://github.com/OpenTechIL/idea-finder.git
+    targetRevision: feature/cost-monitoring
+    path: infra/kubernetes/chart
+    helm:
+      releaseName: idea-finder
+      valueFiles: [../cost-monitoring/values.yaml]
+      valuesObject:
+        delivery:
+          postSync: true
+        app:
+          image: registry.example.com/idea-finder:replace-me@sha256:REPLACE_WITH_DIGEST
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: idea-finder
+  syncPolicy:
+    syncOptions:
+      - PruneLast=true

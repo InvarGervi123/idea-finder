@@ -1,0 +1,167 @@
+{{- if .Values.costMonitoring.enabled }}
+{{- if not .Values.monitoring.enabled }}
+{{- fail "costMonitoring requires monitoring.enabled=true" }}
+{{- end }}
+{{- if .Values.mesh.enabled }}
+{{- fail "costMonitoring currently requires mesh.enabled=false" }}
+{{- end }}
+{{- $name := printf "%s-opencost" .Release.Name }}
+{{- $rbac := printf "%s-%s" .Release.Namespace $name }}
+{{- $pricing := dict "CPU" .Values.costMonitoring.cpuHourlyUSD "RAM" .Values.costMonitoring.ramHourlyUSD "spotCPU" .Values.costMonitoring.cpuHourlyUSD "spotRAM" .Values.costMonitoring.ramHourlyUSD "GPU" "0" "storage" "0" "zoneNetworkEgress" "0" "regionNetworkEgress" "0" "internetNetworkEgress" "0" | toJson }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}
+data:
+  default.json: {{ $pricing | quote }}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $name }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ $rbac }}
+rules:
+  - apiGroups: [""]
+    resources: [configmaps, nodes, pods, services, resourcequotas, replicationcontrollers, limitranges, persistentvolumeclaims, persistentvolumes, namespaces, endpoints]
+    verbs: [get, list, watch]
+  - apiGroups: [apps]
+    resources: [statefulsets, deployments, daemonsets, replicasets]
+    verbs: [get, list, watch]
+  - apiGroups: [batch]
+    resources: [cronjobs, jobs]
+    verbs: [get, list, watch]
+  - apiGroups: [autoscaling]
+    resources: [horizontalpodautoscalers]
+    verbs: [get, list, watch]
+  - apiGroups: [policy]
+    resources: [poddisruptionbudgets]
+    verbs: [get, list, watch]
+  - apiGroups: [storage.k8s.io]
+    resources: [storageclasses]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ $rbac }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ $rbac }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ $name }}
+    namespace: {{ .Release.Namespace }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "idea.selector" (dict "root" . "component" "opencost") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "idea.selector" (dict "root" . "component" "opencost") | nindent 8 }}
+      annotations:
+        checksum/pricing: {{ $pricing | sha256sum }}
+        sidecar.istio.io/inject: "false"
+    spec:
+      serviceAccountName: {{ $name }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: opencost
+          image: {{ .Values.costMonitoring.image | quote }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          ports:
+            - {name: http, containerPort: 9003}
+          readinessProbe:
+            httpGet: {path: /healthz, port: http}
+          livenessProbe:
+            httpGet: {path: /healthz, port: http}
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {cpu: 500m, memory: 512Mi}
+          env:
+            - {name: USE_CUSTOM_PROVIDER, value: "true"}
+            - {name: CLOUD_COST_ENABLED, value: "false"}
+            - {name: CUSTOM_COST_ENABLED, value: "false"}
+            - {name: CONFIG_PATH, value: /etc/opencost}
+            - {name: EMIT_KSM_V1_METRICS, value: "true"}
+            - {name: EMIT_KSM_V1_METRICS_ONLY, value: "false"}
+            - {name: PROMETHEUS_SERVER_ENDPOINT, value: "http://{{ .Release.Name }}-prometheus:9090"}
+          volumeMounts:
+            - {name: pricing, mountPath: /etc/opencost, readOnly: true}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: pricing
+          configMap:
+            name: {{ $name }}
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+spec:
+  selector:
+    {{- include "idea.selector" (dict "root" . "component" "opencost") | nindent 4 }}
+  ports:
+    - {name: http, port: 9003, targetPort: http}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "idea.selector" (dict "root" . "component" "opencost") | nindent 6 }}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- include "idea.selector" (dict "root" . "component" "prometheus") | nindent 14 }}
+      ports: [{port: 9003, protocol: TCP}]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              {{- include "idea.selector" (dict "root" . "component" "prometheus") | nindent 14 }}
+      ports: [{port: 9090, protocol: TCP}]
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Values.network.dnsNamespace | quote }}
+          podSelector:
+            matchLabels:
+              {{- toYaml .Values.network.dnsPodLabels | nindent 14 }}
+      ports: [{port: 53, protocol: UDP}, {port: 53, protocol: TCP}]
+    # The API can be matched before or after Service DNAT, depending on the CNI.
+    - ports: [{port: 443, protocol: TCP}, {port: 6443, protocol: TCP}]
+      {{- with .Values.costMonitoring.apiServerCIDRs }}
+      to:
+        {{- range . }}
+        - ipBlock: {cidr: {{ . | quote }}}
+        {{- end }}
+      {{- end }}
+{{- end }}

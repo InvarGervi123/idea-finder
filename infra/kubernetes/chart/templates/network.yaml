@@ -17,6 +17,9 @@
 {{- else if eq $name "prometheus" }}
 {{- $ingress = append $ingress (dict "podSelector" (dict "matchLabels" (include "idea.selector" (dict "root" $root "component" "grafana") | fromYaml))) }}
 {{- end }}
+{{- if and (eq $name "prometheus") $root.Values.costMonitoring.enabled }}
+{{- $ingress = append $ingress (dict "podSelector" (dict "matchLabels" (include "idea.selector" (dict "root" $root "component" "opencost") | fromYaml))) }}
+{{- end }}
 {{- if and (eq $name "prometheus") $root.Values.progressiveDelivery.enabled }}
 {{- $ingress = append $ingress (dict "podSelector" (dict "matchLabels" (dict "app.kubernetes.io/name" "argo-rollouts"))) }}
 {{- end }}
@@ -78,6 +81,13 @@ spec:
               {{- include "idea.selector" (dict "root" $root "component" "postgresql") | nindent 14 }}
       ports:
         - {port: 5432, protocol: TCP}
+    {{- end }}
+    {{- if and (eq $name "prometheus") $root.Values.costMonitoring.enabled }}
+    - to:
+        - podSelector:
+            matchLabels:
+              {{- include "idea.selector" (dict "root" $root "component" "opencost") | nindent 14 }}
+      ports: [{port: 9003, protocol: TCP}]
     {{- end }}
     {{- if and (eq $name "prometheus") $root.Values.gateway.enabled }}
     - to:
